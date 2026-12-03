@@ -23,3 +23,6 @@ _preview/
 out/
 dist/
 build/
+
+# README images are part of the repo
+!docs/images/*.png

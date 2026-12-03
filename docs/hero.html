@@ -1,0 +1,47 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1280px;height:640px;overflow:hidden}
+body{font-family:-apple-system,"PingFang SC","Hiragino Sans GB",sans-serif;background:#f5f1ea;color:#1d1b18;position:relative}
+.grain{position:absolute;inset:0;background:radial-gradient(circle at 85% 20%,#ead9c2 0,transparent 45%),radial-gradient(circle at 10% 110%,#e3e7dc 0,transparent 40%)}
+.left{position:absolute;left:72px;top:70px;width:560px}
+.kicker{font:600 15px/1 Menlo,monospace;letter-spacing:.08em;color:#9a5b2e;text-transform:uppercase}
+h1{font:700 64px/1.05 -apple-system,"Helvetica Neue",sans-serif;letter-spacing:-.02em;margin-top:18px}
+.en{font-size:22px;line-height:1.4;color:#3b3833;margin-top:18px;font-weight:500}
+.cn{font-size:19px;line-height:1.55;color:#6b655c;margin-top:10px}
+.flow{display:flex;align-items:center;gap:10px;margin-top:40px;flex-wrap:wrap}
+.chip{background:#fff;border:1px solid #e2dacd;border-radius:10px;padding:11px 14px;font-size:16px;font-weight:600;box-shadow:0 1px 0 #e6dfd3}
+.chip small{display:block;font-size:12.5px;font-weight:400;color:#8a8378;margin-top:3px}
+.arrow{color:#b49a7c;font-size:20px}
+.out{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+.tag{font-size:13.5px;color:#5d574e;background:#ece5d9;border-radius:999px;padding:6px 12px}
+.paper{position:absolute;right:70px;top:40px;width:420px;transform:rotate(2.5deg);box-shadow:0 30px 60px -20px rgba(60,40,20,.35),0 6px 16px rgba(60,40,20,.12);border-radius:3px;background:#fff}
+.paper img{width:100%;display:block;border-radius:3px}
+.term{position:absolute;left:690px;top:392px;width:530px;background:#1e1d1b;border-radius:12px;box-shadow:0 24px 50px -12px rgba(0,0,0,.45);font:13.5px/1.75 Menlo,monospace;color:#d8d3ca;padding:0 0 14px}
+.bar{display:flex;gap:7px;padding:12px 14px 10px}
+.bar i{width:11px;height:11px;border-radius:50%;background:#5a554e}
+.bar i:nth-child(1){background:#e2665c}.bar i:nth-child(2){background:#e3b341}.bar i:nth-child(3){background:#5cb85c}
+.cmd{padding:0 18px 6px;color:#9c968c}
+.row{padding:0 18px;white-space:nowrap}
+.w{color:#f0b35a;font-weight:700}.m{color:#ef7a6e;font-weight:700}.ok{color:#82c98a;font-weight:700}
+.dim{color:#8f897f}
+</style></head><body><div class="grain"></div>
+<div class="left">
+ <div class="kicker">Agent Skills · Claude Code</div>
+ <h1>resume-skills</h1>
+ <div class="en">One experience library. A tailored, verifiable resume for every job.</div>
+ <div class="cn">把实习和项目整理成一个可调用的经历库：<br>每投一个岗位，自动挑经历、改写简历，每个数字都查得到出处。</div>
+ <div class="flow">
+  <div class="chip">经历素材库<small>每条事实带出处与保密级</small></div><span class="arrow">→</span>
+  <div class="chip">按 JD 定制<small>挑经历 · 改写 · 单页 PDF</small></div>
+ </div>
+ <div class="out"><span class="tag">数字溯源校验</span><span class="tag">面试追问清单</span><span class="tag">动机与自我介绍</span><span class="tag">个人网站 AI 问答</span></div>
+</div>
+<div class="paper"><img src="images/sample-resume.png"></div>
+<div class="term"><div class="bar"><i></i><i></i><i></i></div>
+ <div class="cmd">$ check_numbers.py 简历.md 经历素材库/</div>
+ <div class="row"><span class="w">WARN   </span> 18%    <span class="dim">🚫 内部目标，不能写成成果</span></div>
+ <div class="row"><span class="w">WARN   </span> 42万   <span class="dim">🔴 保密经营数据，不外用</span></div>
+ <div class="row"><span class="m">MISSING</span> 1.2亿  <span class="dim">素材库是 1.2 万，单位不符</span></div>
+ <div class="row"><span class="ok">OK     </span> 14天   <span class="dim">出处：实习/01_星云咖啡.md 第 37 行</span></div>
+</div>
+</body></html>

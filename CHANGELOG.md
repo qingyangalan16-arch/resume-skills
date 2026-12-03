@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to `resume-skills` will be documented in this file.
+
+## v1.0.0 — 2026-12-04 (Initial Public Release)
+
+### `experience-library`
+- **Single-Source Experience Library**: Extract sourced facts from resumes, work files, notes, and user interviews into modular Markdown cards tagged along three independent axes: Evidence (`A/B/C/P`), Confidentiality (`🟢/🟡/🔴`), and Verb Strength (`L1/L2/L3`).
+- **Cross-Track Narrative Control (`00b_职业叙事与边界.md`)**: Separate immutable core identity, anti-positioning boundaries, track-specific playbooks, project stage ladders, and behavioral/motivation Q&A indices from atomic fact cards.
+- **Portfolio, Photo Assets & Proactive Gap Probing**: Track personal websites/portfolios and categorized professional photos (`formal` vs `casual`, with optional AI-assisted generation guidance); proactively surface 2–4 high-leverage missing facts or unrecorded experiences during onboarding and updates.
+- **Allow-List Knowledge Base Compiler (`scripts/export_public_kb.py`)**:
+  - Zero third-party dependencies (Python standard library only).
+  - `--mode public` uses a strict allow-list defined in the user's own `公开导出配置.json` (`open / restricted / exclude` + `redact_terms`), exporting only explicitly marked `🟢` content and `**公开版（🟢）：**` blocks while stripping internal notes, local evidence columns, relative `.md` links, and sensitive terms.
+  - `--mode interview` strips `🔴` confidential items while preserving `🟢+🟡` details for private mock interviews, with optional `--track` filtering.
+  - Generates a detailed per-file retention and redaction audit report (`--audit`).
+
+### `jd-resume`
+- **Four-Layer JD Decomposition & Tailoring**: Analyze hard requirements, core competencies, bonus criteria, and implicit team needs; selectively pick and reorder experiences/modules without fabricating metrics or inflating verb strength; includes a lightweight Q&A mode for quick positioning questions.
+- **Proactive High-Leverage Probing & Photo Routing**: Ask targeted follow-up questions before drafting when hard thresholds conflict, core JD requirements look missing, or portfolio/photo assets are absent. Routes photo choices by market and industry (no photo by default for English/overseas/MNC roles; formal suit photo for Chinese finance/consulting/SOE roles; smart-casual photo for Chinese tech/AI/marketing roles; offers AI-assisted generation with realism guardrails if missing).
+- **Automated Number & Red-Line Auditor (`scripts/check_numbers.py`)**:
+  - Verifies every individual number occurrence in `.md`, `.txt`, `.docx`, or `.pdf` resumes against primary library cards (excluding derived summaries and export folders).
+  - Enforces magnitude/unit matching (`%/万/亿/倍/成/k/m/bn`), clause/table-cell-level hard-ban vetoes (`🔴/🚫/不再写/估算/P`), and pending-item (`12_待确认口径.md`) cross-checks.
+- **Single-Page Layout Renderer (`scripts/render_resume.py`)**:
+  - Converts structured JSON (`references/resume-schema.md`) into editable `.docx`, LibreOffice-rendered `.pdf`, and preview PNGs.
+  - Enforces a strict 1-page gate, checks vertical fill ratio, supports `a4` / `letter` paper sizes and four density levels (`relaxed / normal / compact / tight`), and renders centered single- or two-line contact headers with native pure-black clickable Word/PDF hyperlinks for personal websites and project URLs.
+  - Supports dedicated English resume typography (`Times New Roman`, italic subtitles, hanging-indent bullets, full-width punctuation detection, no photo by default).
+- **Delivery Bundle & Application Tracker**: Standardizes the Markdown review brief (coverage table, diff notes, traceability table, tailored interview pitch) and appends each submission to `00_投递台账.md`.
+
+### Repository & Examples
+- Added MIT `LICENSE`, `.gitignore`, `requirements.txt`, and a runnable 100% fictional `examples/` dataset (`examples/sample-library/`, `examples/sample-resume.json`, `examples/sample-resume-draft.md`) covering all three scripts end-to-end.

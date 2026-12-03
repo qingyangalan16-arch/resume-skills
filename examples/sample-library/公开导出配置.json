@@ -1,0 +1,27 @@
+{
+  "_comment": "公网 AI 问答白名单配置（示例，100% 虚构）。仅 open 与 restricted 中标 🟢/公开版 的内容会进入公网包。",
+  "public_default": "restricted",
+  "public": {
+    "open": [
+      "09_教育与技能.md",
+      "项目/01_排班助手.md"
+    ],
+    "restricted": [
+      "00b_职业叙事与边界.md",
+      "实习/01_星云咖啡_运营数字化实习.md",
+      "实习/02_青岚科技_商业分析实习.md"
+    ],
+    "exclude": [
+      "README.md",
+      "00_经历总览.md",
+      "12_待确认口径.md"
+    ]
+  },
+  "redact_terms": [
+    "内部代号北极星",
+    "浦东实验店"
+  ],
+  "drop_patterns": [
+    "面试时不要主动提"
+  ]
+}

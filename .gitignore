@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# OS & editor clutter
+.DS_Store
+._*
+Thumbs.db
+.idea/
+.vscode/
+
+# Rendered resume outputs & previews (keep personal outputs out of this repo)
+*.docx
+*.pdf
+*.png
+*.jpg
+*.jpeg
+_preview/
+out/
+dist/
+build/

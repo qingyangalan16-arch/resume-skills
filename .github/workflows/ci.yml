@@ -17,6 +17,49 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Validate skill structure and relative Markdown links
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          skills = ['experience-library', 'jd-resume', 'portfolio-site', 'interview-architect']
+          for sk in skills:
+              sm = Path(sk) / 'SKILL.md'
+              assert sm.is_file(), f'Missing {sm}'
+              txt = sm.read_text(encoding='utf-8')
+              m = re.match(r'^---\n(.*?)\n---\n', txt, re.S)
+              assert m, f'Invalid YAML frontmatter in {sm}'
+              fm = m.group(1)
+              assert re.search(rf'^name:\s*{re.escape(sk)}\s*$', fm, re.M), f'Missing/mismatched name in {sm}'
+              assert re.search(r'^description:\s*\S+', fm, re.M), f'Missing description in {sm}'
+
+          md_files = [Path('README.md'), Path('CHANGELOG.md')]
+          for sk in skills:
+              md_files.extend(sorted(Path(sk).rglob('*.md')))
+
+          broken = []
+          link_re = re.compile(r'\[[^\]]+\]\(([^)]+)\)')
+          for mf in md_files:
+              raw = mf.read_text(encoding='utf-8')
+              # Strip fenced code blocks and inline code spans before link extraction
+              stripped = re.sub(r'```.*?```', '', raw, flags=re.S)
+              stripped = re.sub(r'`[^`]+`', '', stripped)
+              for m in link_re.finditer(stripped):
+                  target = m.group(1).strip().split()[0].strip('<>')
+                  if not target or target.startswith(('http://', 'https://', 'mailto:', '#')):
+                      continue
+                  rel = target.split('#', 1)[0]
+                  if not rel:
+                      continue
+                  dest = (mf.parent / rel).resolve()
+                  if not dest.exists():
+                      broken.append(f'{mf}: broken link -> {target}')
+
+          assert not broken, 'Broken relative Markdown links:\n' + '\n'.join(broken)
+          print(f'Validated {len(skills)} skills and {len(md_files)} Markdown files (0 broken links).')
+          PY
+
       - name: Syntax check all Python scripts
         run: |
           python3 -m py_compile \

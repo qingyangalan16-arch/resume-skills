@@ -11,10 +11,14 @@ All notable changes to `resume-skills` will be documented in this file.
   - Supports two editorial themes (`editorial-warm` and `editorial-sage`), instant `zh-CN` / `en` switching with Latin serif display vs clean Chinese sans-serif separation, continuous per-organization `--timeline-color` timeline, accessible `data-count` count-up with `prefers-reduced-motion` fallback, click-to-load `data-demo-launch` AI Q&A iframe, optional lightbox gallery, responsive mobile pill navigation, and `@media print` resume styling.
   - Built-in `--audit-library` pre-publish privacy/number gate blocking `redact_terms`, `drop_patterns`, `🔴`/`🚫` markers, unconsented CN phone numbers (`--allow-phone` override), and hard-banned numbers from primary cards.
 
-### CI, Examples & Attribution
+### `interview-architect`
+- **Evidence-Based Interview Architect Skill**: Added `interview-architect/SKILL.md`, `interview-architect/README.md`, 5 reference playbooks (`evidence-and-stories.md`, `question-design.md`, `domain-playbooks.md`, `mock-and-debrief.md`, `admissions.md`), 2 templates (`assets/intake-template.md`, `assets/prep-pack-template.md`), and 12 behavioral eval scenarios (`evals/scenarios.md`).
+- **7 Execution Modes & Cross-Skill Integration**: Supports `full`, `sprint`, `deep-dive`, `mock` (one-question-at-a-time with N/O scoring safeguards), `debrief` (preserving original `Q-ID`s with `NEW`/`UPDATED`/`ARCHIVED` changelogs), `admissions`, and `targeted`, connecting directly to `experience-library` (`export_public_kb.py --mode interview`, `00b_职业叙事与边界.md`) and `jd-resume` drafts while enforcing `CONFIRMED / VERIFIED / INFERRED / MISSING` boundaries.
+
+### CI, Examples & Documentation
 - Added `examples/sample-portfolio.json` (100% fictional Lin Ming persona using `🟢` public facts only).
-- Added `.github/workflows/ci.yml` covering `py_compile`, `export_public_kb.py`, `check_numbers.py` positive/negative cases, `render_portfolio.py` multi-file/single-file/negative audit checks, and `render_resume.py` `.docx` generation + `check_numbers.py` verification.
-- Updated `README.md` with CI status badge, `portfolio-site` documentation, and Co-Creators attribution (`@qingyangalan16-arch` and `@ChrissyLing`).
+- Added `.github/workflows/ci.yml` covering skill frontmatter & relative Markdown link validation (0 broken links across all 4 skills and docs), `py_compile`, `export_public_kb.py`, `check_numbers.py` positive/negative cases, `render_portfolio.py` multi-file/single-file/negative audit checks, and `render_resume.py` `.docx` generation + `check_numbers.py` verification.
+- Refactored root `README.md` into a 5-layer pyramid structure covering the 4-skill full-lifecycle workflow, usage scenarios, reliability guardrails, quick start, and Co-Creators attribution (`@qingyangalan16-arch` and `@ChrissyLing`).
 
 ## v1.0.0 — 2026-12-04 (Initial Public Release)
 

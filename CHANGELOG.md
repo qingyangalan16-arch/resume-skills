@@ -2,6 +2,20 @@
 
 All notable changes to `resume-skills` will be documented in this file.
 
+## v1.1.0 — 2026-12-05
+
+### `portfolio-site`
+- **Bilingual Editorial Electronic Resume / Portfolio Skill**: Added `portfolio-site/SKILL.md`, `portfolio-site/references/portfolio-schema.md`, and standalone `portfolio-site/references/conventions.md` to turn public (`🟢`) experience-library facts into a 6-section bilingual (`zh-CN` / `en`) website (`Hero`, `About & Education`, `Experience Timeline`, `Skills`, `Projects & On-Demand AI Q&A`, `Contact`).
+- **Zero-Dependency Static Site Renderer (`scripts/render_portfolio.py`)**:
+  - Pure Python 3.9+ standard library; outputs multi-file (`index.html`, `styles.css`, `app.js`) or `--single-file` self-contained HTML.
+  - Supports two editorial themes (`editorial-warm` and `editorial-sage`), instant `zh-CN` / `en` switching with Latin serif display vs clean Chinese sans-serif separation, continuous per-organization `--timeline-color` timeline, accessible `data-count` count-up with `prefers-reduced-motion` fallback, click-to-load `data-demo-launch` AI Q&A iframe, optional lightbox gallery, responsive mobile pill navigation, and `@media print` resume styling.
+  - Built-in `--audit-library` pre-publish privacy/number gate blocking `redact_terms`, `drop_patterns`, `🔴`/`🚫` markers, unconsented CN phone numbers (`--allow-phone` override), and hard-banned numbers from primary cards.
+
+### CI, Examples & Attribution
+- Added `examples/sample-portfolio.json` (100% fictional Lin Ming persona using `🟢` public facts only).
+- Added `.github/workflows/ci.yml` covering `py_compile`, `export_public_kb.py`, `check_numbers.py` positive/negative cases, `render_portfolio.py` multi-file/single-file/negative audit checks, and `render_resume.py` `.docx` generation + `check_numbers.py` verification.
+- Updated `README.md` with CI status badge, `portfolio-site` documentation, and Co-Creators attribution (`@qingyangalan16-arch` and `@ChrissyLing`).
+
 ## v1.0.0 — 2026-12-04 (Initial Public Release)
 
 ### `experience-library`

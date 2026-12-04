@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Syntax check all Python scripts
+        run: |
+          python3 -m py_compile \
+            experience-library/scripts/export_public_kb.py \
+            jd-resume/scripts/check_numbers.py \
+            jd-resume/scripts/render_resume.py \
+            portfolio-site/scripts/render_portfolio.py
+
+      - name: Test export_public_kb.py (public + interview)
+        run: |
+          python3 experience-library/scripts/export_public_kb.py examples/sample-library \
+            -o /tmp/ci_public_kb.md --mode public --audit /tmp/ci_public_audit.md
+          python3 experience-library/scripts/export_public_kb.py examples/sample-library \
+            -o /tmp/ci_interview_kb.md --mode interview
+          python3 - <<'PY'
+          from pathlib import Path
+          pub = Path('/tmp/ci_public_kb.md').read_text(encoding='utf-8')
+          assert Path('/tmp/ci_public_audit.md').is_file(), 'Missing audit report'
+          assert Path('/tmp/ci_interview_kb.md').is_file(), 'Missing interview KB'
+          assert 'ShiftPilot' in pub, 'Expected ShiftPilot in public KB'
+          for forbidden in ('42 万', '内部代号北极星', '18%'):
+              assert forbidden not in pub, f'Forbidden term leaked into public KB: {forbidden}'
+          print('export_public_kb assertions passed.')
+          PY
+
+      - name: Test check_numbers.py positive case
+        run: |
+          OUT=$(python3 jd-resume/scripts/check_numbers.py examples/sample-resume-draft.md examples/sample-library)
+          echo "$OUT"
+          echo "$OUT" | grep -q "0 WARN，0 MISSING"
+
+      - name: Test check_numbers.py negative case
+        run: |
+          set +e
+          OUT=$(python3 jd-resume/scripts/check_numbers.py examples/sample-resume-draft-with-errors.md examples/sample-library)
+          RC=$?
+          set -e
+          echo "$OUT"
+          test "$RC" -ne 0
+          echo "$OUT" | grep -q "2 WARN，1 MISSING"
+
+      - name: Test render_portfolio.py (multi-file, single-file, and negative audit)
+        run: |
+          python3 portfolio-site/scripts/render_portfolio.py examples/sample-portfolio.json \
+            -o /tmp/ci-portfolio-site --audit-library examples/sample-library
+          python3 portfolio-site/scripts/render_portfolio.py examples/sample-portfolio.json \
+            -o /tmp/ci-portfolio-single.html --single-file --theme editorial-sage \
+            --audit-library examples/sample-library
+          python3 - <<'PY'
+          from pathlib import Path
+          for p in (Path('/tmp/ci-portfolio-site/index.html'), Path('/tmp/ci-portfolio-single.html')):
+              assert p.is_file(), f'Missing output HTML: {p}'
+              html = p.read_text(encoding='utf-8')
+              assert 'lang-zh' in html and 'lang-en' in html, f'Missing bilingual classes in {p}'
+          assert Path('/tmp/ci-portfolio-site/styles.css').is_file()
+          assert Path('/tmp/ci-portfolio-site/app.js').is_file()
+          print('render_portfolio positive assertions passed.')
+          PY
+
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path('examples/sample-portfolio.json').read_text(encoding='utf-8'))
+          data['hero']['summary'] = {'zh': '包含内部代号北极星的泄露测试。', 'en': 'Leak test.'}
+          Path('/tmp/ci-bad-portfolio.json').write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+          PY
+          set +e
+          python3 portfolio-site/scripts/render_portfolio.py /tmp/ci-bad-portfolio.json \
+            -o /tmp/ci-bad-site --audit-library examples/sample-library
+          RC=$?
+          set -e
+          test "$RC" -ne 0
+
+      - name: Test render_resume.py and verify generated .docx with check_numbers.py
+        run: |
+          pip install python-docx
+          python3 jd-resume/scripts/render_resume.py examples/sample-resume.json \
+            -o /tmp/ci-resume.docx --no-photo --no-pdf
+          python3 jd-resume/scripts/check_numbers.py /tmp/ci-resume.docx examples/sample-library

@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """将结构化个人网站 JSON（portfolio.json）渲染为中英双语 Editorial 电子简历网站，
-并可选对「经历素材库」执行隐私与禁用数字红线审计。
+默认执行基础公网安全审计（拦截 🔴/🚫、未授权手机号及 --redact 自定义敏感词），
+并支持叠加 --audit-library 对「经历素材库」执行全量隐私与禁用数字红线审计。
 
 用法：
-    # 多文件静态站模式（输出 index.html + styles.css + app.js）
+    # 独立模式（零前置，默认自动跑基础公网安全审计；可用 --redact 追加敏感词）
+    python3 render_portfolio.py portfolio.json -o ./dist --redact 内部代号A
+
+    # 联动素材库模式（叠加素材库 redact_terms / drop_patterns / 禁用数字审计）
     python3 render_portfolio.py portfolio.json -o ./dist --audit-library <素材库目录>
 
     # 单文件自包含模式（CSS/JS 内联到单个 HTML）
-    python3 render_portfolio.py portfolio.json -o ./dist/portfolio.html --single-file --audit-library <素材库目录>
+    python3 render_portfolio.py portfolio.json -o ./dist/portfolio.html --single-file
 
 仅依赖 Python 3.9+ 标准库。
 """
@@ -317,28 +321,43 @@ def load_library_facts(lib_dir: Path) -> Tuple[Dict[Tuple[str, str], List[LibFac
     return banned_map, clean_map, redact_terms, drop_patterns
 
 
-def audit_portfolio(data: Dict[str, Any], lib_dir: Path, allow_phone: bool) -> Tuple[bool, List[AuditFinding]]:
-    if not lib_dir.is_dir():
-        raise FileNotFoundError(f'找不到素材库目录：{lib_dir}')
+def parse_redact_args(raw_redacts: Optional[List[str]]) -> List[str]:
+    """解析 --redact 参数（支持重复传参或逗号分隔），去重并保留顺序。"""
+    terms: List[str] = []
+    seen: Set[str] = set()
+    for item in raw_redacts or []:
+        for part in re.split(r'[,，]', item):
+            term = part.strip()
+            if term and term not in seen:
+                seen.add(term)
+                terms.append(term)
+    return terms
 
-    banned_map, clean_map, redact_terms, drop_patterns = load_library_facts(lib_dir)
+
+def audit_portfolio(
+    data: Dict[str, Any],
+    lib_dir: Optional[Path],
+    allow_phone: bool,
+    extra_redact_terms: Optional[List[str]] = None,
+) -> Tuple[bool, List[AuditFinding], int]:
     texts, hrefs = collect_portfolio_texts(data)
+    all_items = texts + hrefs
     findings: List[AuditFinding] = []
     failed = False
 
-    # 1. redact_terms 与 drop_patterns 检查
-    for path, val in texts + hrefs:
-        for term in redact_terms:
-            if term in val:
-                failed = True
-                findings.append(AuditFinding('FAIL', 'REDACT_TERM', path, f'命中配置敏感词「{term}」'))
-        for pat in drop_patterns:
-            if pat.search(val):
-                failed = True
-                findings.append(AuditFinding('FAIL', 'DROP_PATTERN', path, f'命中写作备忘/剔除规则「{pat.pattern}」'))
+    cli_redacts = list(extra_redact_terms or [])
+    lib_redacts: List[str] = []
+    drop_patterns: List[re.Pattern] = []
+    banned_map: Dict[Tuple[str, str], List[LibFactNum]] = {}
+    clean_map: Dict[Tuple[str, str], List[LibFactNum]] = {}
 
-    # 2. 🔴 / 🚫 标记与手机号检查
-    for path, val in texts + hrefs:
+    if lib_dir is not None:
+        if not lib_dir.is_dir():
+            raise FileNotFoundError(f'找不到素材库目录：{lib_dir}')
+        banned_map, clean_map, lib_redacts, drop_patterns = load_library_facts(lib_dir)
+
+    # 1. 基础公网安全审计（默认必跑）：🔴 / 🚫 标记、未授权手机号、--redact 敏感词
+    for path, val in all_items:
         if '🔴' in val or '🚫' in val:
             failed = True
             findings.append(AuditFinding('FAIL', 'CONFIDENTIAL_MARKER', path, '出现未清理的 🔴 或 🚫 标记'))
@@ -347,8 +366,29 @@ def audit_portfolio(data: Dict[str, Any], lib_dir: Path, allow_phone: bool) -> T
             if m:
                 failed = True
                 findings.append(AuditFinding('FAIL', 'PHONE_NUMBER', path, f'检测到疑似手机号 {m.group(0)}（默认不上公网，若确需展示请传 --allow-phone）'))
+        for term in cli_redacts:
+            if term in val:
+                failed = True
+                findings.append(AuditFinding('FAIL', 'REDACT_TERM', path, f'命中 --redact 敏感词「{term}」'))
 
-    # 3. 数字与一手卡片硬禁令比对
+    if lib_dir is None:
+        return (not failed), findings, len(all_items)
+
+    # 2. 联动素材库审计：公开导出配置 redact_terms / drop_patterns（跳过已由 --redact 报过的同词）
+    cli_set = set(cli_redacts)
+    for path, val in all_items:
+        for term in lib_redacts:
+            if term in cli_set:
+                continue
+            if term in val:
+                failed = True
+                findings.append(AuditFinding('FAIL', 'REDACT_TERM', path, f'命中配置敏感词「{term}」'))
+        for pat in drop_patterns:
+            if pat.search(val):
+                failed = True
+                findings.append(AuditFinding('FAIL', 'DROP_PATTERN', path, f'命中写作备忘/剔除规则「{pat.pattern}」'))
+
+    # 3. 联动素材库数字审计：与一手卡片硬禁令比对
     for path, val in texts:
         ctx = extract_ctx_words(val)
         for display, core, unit in extract_nums(val):
@@ -380,11 +420,30 @@ def audit_portfolio(data: Dict[str, Any], lib_dir: Path, allow_phone: bool) -> T
             else:
                 findings.append(AuditFinding('INFO', 'NUMBER', path, f'{display}（未命中硬禁令）'))
 
-    return (not failed), findings
+    return (not failed), findings, len(all_items)
 
 
-def print_audit_report(passed: bool, findings: List[AuditFinding], lib_dir: Path) -> None:
+def print_audit_report(
+    passed: bool,
+    findings: List[AuditFinding],
+    lib_dir: Optional[Path],
+    checked_count: int,
+    extra_redact_terms: List[str],
+) -> None:
     fails = [f for f in findings if f.severity == 'FAIL']
+    if lib_dir is None:
+        print('=== Portfolio Basic Public-Safety Audit ===')
+        print(
+            f'结果: {"PASS" if passed else "FAIL"}｜阻断项 {len(fails)}｜检查文本 {checked_count} 项'
+            f'（规则：🔴/🚫 标记 + 手机号默认拦截 + --redact 敏感词 {len(extra_redact_terms)} 个）'
+        )
+        if fails:
+            print('\n| 级别 | 类别 | 字段位置 | 说明 |')
+            print('|---|---|---|---|')
+            for f in fails:
+                print(f'| {f.severity} | {f.category} | `{f.location}` | {f.detail} |')
+        return
+
     oks = [f for f in findings if f.severity == 'OK']
     infos = [f for f in findings if f.severity == 'INFO']
     print(f'=== Portfolio Privacy & Number Audit ({lib_dir}) ===')
@@ -1887,8 +1946,9 @@ def main() -> None:
     ap.add_argument('-o', '--output', type=Path, required=True, help='Output directory (multi-file) or .html file (--single-file)')
     ap.add_argument('--single-file', action='store_true', help='Inline CSS and JS into a single self-contained HTML file')
     ap.add_argument('--theme', choices=['editorial-warm', 'editorial-sage'], default=None, help='Override JSON theme')
-    ap.add_argument('--audit-library', type=Path, default=None, help='Experience library path to run mandatory privacy/number gate')
-    ap.add_argument('--allow-phone', action='store_true', help='Allow 11-digit CN phone numbers during --audit-library check')
+    ap.add_argument('--audit-library', type=Path, default=None, help='Optional experience library path for full privacy & banned-number audit')
+    ap.add_argument('--redact', action='append', default=[], help='Sensitive term to block before rendering (repeatable or comma-separated)')
+    ap.add_argument('--allow-phone', action='store_true', help='Allow 11-digit CN phone numbers during public-safety audit')
     args = ap.parse_args()
 
     if not args.input_json.is_file():
@@ -1901,12 +1961,14 @@ def main() -> None:
         print(f'不支持的主题 {theme}，仅支持 editorial-warm / editorial-sage', file=sys.stderr)
         sys.exit(2)
 
-    if args.audit_library is not None:
-        passed, findings = audit_portfolio(data, args.audit_library, allow_phone=args.allow_phone)
-        print_audit_report(passed, findings, args.audit_library)
-        if not passed:
-            print('\n审计未通过：已中止网站生成，请先清理违规内容或禁用数字。', file=sys.stderr)
-            sys.exit(1)
+    extra_redacts = parse_redact_args(args.redact)
+    passed, findings, checked_count = audit_portfolio(
+        data, args.audit_library, allow_phone=args.allow_phone, extra_redact_terms=extra_redacts
+    )
+    print_audit_report(passed, findings, args.audit_library, checked_count, extra_redacts)
+    if not passed:
+        print('\n审计未通过：已中止网站生成，请先清理违规内容或禁用数字。', file=sys.stderr)
+        sys.exit(1)
 
     css = build_css(theme)
     js = build_js()

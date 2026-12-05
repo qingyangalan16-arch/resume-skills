@@ -4,9 +4,9 @@
 
 ![resume-skills：一个经历素材库，每个岗位一份可溯源的简历](docs/images/hero@2x.png)
 
-**English:** Four composable agent skills for Claude Code, Antigravity, and other `SKILL.md`-compatible agents covering the full career & admissions loop: **Experience Library → Tailored One-Page Resume → Bilingual Editorial Portfolio Site & AI Q&A Pack → Evidence-Based Interview Architect**.
+**English:** Four composable agent skills for Claude Code, Antigravity, and other `SKILL.md`-compatible agents covering the full career & admissions loop: **Experience Library → Tailored One-Page Resume → Bilingual Editorial Portfolio Site & AI Q&A Pack → Evidence-Based Interview Architect**. Every skill can also be installed and used **standalone with zero prerequisites**.
 
-**中文：** 一套覆盖 **「沉淀经历 → 定制简历 → 电子简历网站 → 面试备战与复盘」** 全流程的 4 个 Agent Skills（支持 Claude Code、Antigravity 及所有 `SKILL.md` 兼容客户端）。只建一次带出处的经历底座，即可一库四用，并由确定性 Python 门禁把关数字出处、单页版式与公网隐私。
+**中文：** 一套覆盖 **「沉淀经历 → 定制简历 → 电子简历网站 → 面试备战与复盘」** 全流程的 4 个 Agent Skills（支持 Claude Code、Antigravity 及所有 `SKILL.md` 兼容客户端）。既可以建一次经历底座「一库四用」，也**全部支持零前置单独安装、独立调用**（例如只装 `portfolio-site` 即可直接把旧简历做成双语个人主页）。
 
 ---
 
@@ -45,10 +45,12 @@
 
 ### 3. 一键生成双语电子简历网站 & 网站 AI 问答包（`portfolio-site` + `export_public_kb`）
 - **解决什么痛点**：想放个人主页链接给面试官或嵌入“问问 AI 版的我”，但担心把雇主内部业绩（🔴）、未证实估算（P）或个人手机号顺手发上公网。
-- **给 AI 什么 → 直接得到什么产出**：基于素材库 `🟢` 公开事实生成结构化 `portfolio.json` → 渲染出支持 `zh-CN / en` 即时切换、连续时间轴、按需点击加载 AI 问答 iframe 与 `@media print` 打印排版的 6 段式 Editorial 个人网站（多文件静态站或 `--single-file` 单文件 HTML），附带白名单公网 AI 知识包与审计报告。
+- **给 AI 什么 → 直接得到什么产出**：
+  - **独立模式（零前置）**：直接把旧简历（PDF/Word/纯文本）、作品链接与口述发给 AI → 自动脱敏并生成 `portfolio.json` → 渲染支持 `zh-CN / en` 即时切换、连续时间轴、按需点击加载 AI 问答 iframe 与 `@media print` 打印排版的 6 段式 Editorial 个人网站（默认拦截 `🔴`/`🚫`、手机号与 `--redact` 敏感词）。
+  - **联动模式（已有素材库）**：叠加 `--audit-library` 校验全量数字与敏感词，并可用 `export_public_kb.py --mode public` 导出公网 AI 问答知识包与审计报告。
 - **直接对 AI 说什么**：
-  - *"基于素材库里的 🟢 公开事实，帮我生成一个中英双语 Editorial 电子简历网站，并先跑一遍隐私审计。"*
-  - *"导出个人网站用的公网 AI 问答包，并给我一份留存与脱敏审计报告。"*
+  - *"这是我的旧简历和几个作品链接，帮我脱敏后直接生成一个中英双语 Editorial 电子简历网站。"*（零前置独立模式）
+  - *"基于素材库里的 🟢 公开事实，生成双语电子简历网站并跑一遍全量隐私与禁用数字审计。"*（联动模式）
 
 ### 4. 从简历深挖、模拟面试到多轮复盘（`interview-architect`）
 - **解决什么痛点**：常规 Prompt 只会吐出空泛“常见问题与模板化漂亮答案”，一遇到面试官按简历层层追问指标口径、或一面结束要紧接着备战二面就立刻露怯。
@@ -69,7 +71,7 @@
    - `export_public_kb.py`：公网版走**白名单**（只放行 `open` 与显式 `🟢` / `公开版` 段落），面试版走黑名单（剥离 `🔴`）。
    - `check_numbers.py`：逐处校验简历中的数字与量级单位（`%/万/亿/倍/k/m`）是否在一手卡片有出处，命中 `🔴/🚫/不再写/估算` 一票否决。
    - `render_resume.py`：严格执行 **1 页硬门禁**、纵向填充率检查与中英文排版隔离。
-   - `render_portfolio.py --audit-library`：在生成网页前强制拦截 `redact_terms`、`drop_patterns`、`🔴/🚫`、未放行手机号及一手卡片禁用数字。
+   - `render_portfolio.py`：渲染网页前**默认必跑**基础公网安全审计（拦截 `🔴/🚫`、未授权手机号及 `--redact` 敏感词）；传入 `--audit-library` 时叠加 `公开导出配置.json` 与一手卡片禁用数字校验。
 3. **增量迭代而不是每次推翻重来**：
    - 投递简历有 `00_投递台账.md` 追溯每家公司的投递版本；面试备战有稳定 `E-ID` / `Q-ID` 与 `NEW / UPDATED / ARCHIVED` 变更日志，多轮面试越磨越扎实。
 
@@ -130,7 +132,7 @@ resume-skills/
 └── LICENSE
 ```
 
-> 每个 Skill 目录均保持自包含（前三个 Skill 各自保留一份独立的 `references/conventions.md`，`interview-architect` 自带全套参考文档），可按需单独安装任意一个或多个。
+> **4 个 Skill 全部支持零前置单独安装、独立调用**（各自保留独立的 `references/conventions.md` 或全套配套指南，无跨目录脚本硬依赖）：例如只想做个人电子简历网站，只装 `portfolio-site` 并把现有简历发给 AI 即可直接出站；只想练面试，只装 `interview-architect` 即可直接开始。
 
 ### 安装 Skill（推荐软链接，拉取更新即生效）
 
@@ -185,7 +187,12 @@ python3 jd-resume/scripts/check_numbers.py examples/sample-resume-draft-with-err
 python3 jd-resume/scripts/render_resume.py examples/sample-resume.json \
   -o /tmp/sample_resume.docx --no-photo
 
-# 4. 渲染中英双语 Editorial 电子简历网站（先过隐私与禁写数字审计）
+# 4. 渲染中英双语 Editorial 电子简历网站
+# 4a. 零前置独立模式（默认跑基础公网安全审计，可用 --redact 指定临时敏感词）
+python3 portfolio-site/scripts/render_portfolio.py examples/sample-portfolio.json \
+  -o /tmp/sample_portfolio_standalone --redact 内部代号北极星
+
+# 4b. 联动素材库模式（叠加素材库全量敏感词与禁用数字审计）
 python3 portfolio-site/scripts/render_portfolio.py examples/sample-portfolio.json \
   -o /tmp/sample_portfolio --audit-library examples/sample-library
 ```

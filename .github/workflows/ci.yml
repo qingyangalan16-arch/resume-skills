@@ -101,8 +101,13 @@ jobs:
           test "$RC" -ne 0
           echo "$OUT" | grep -q "2 WARN，1 MISSING"
 
-      - name: Test render_portfolio.py (multi-file, single-file, and negative audit)
+      - name: Test render_portfolio.py (standalone & library-audited modes)
         run: |
+          # Standalone mode (no --audit-library): positive
+          python3 portfolio-site/scripts/render_portfolio.py examples/sample-portfolio.json \
+            -o /tmp/ci-standalone-site
+
+          # Library-audited mode: multi-file & single-file positive
           python3 portfolio-site/scripts/render_portfolio.py examples/sample-portfolio.json \
             -o /tmp/ci-portfolio-site --audit-library examples/sample-library
           python3 portfolio-site/scripts/render_portfolio.py examples/sample-portfolio.json \
@@ -110,15 +115,36 @@ jobs:
             --audit-library examples/sample-library
           python3 - <<'PY'
           from pathlib import Path
-          for p in (Path('/tmp/ci-portfolio-site/index.html'), Path('/tmp/ci-portfolio-single.html')):
+          for p in (
+              Path('/tmp/ci-standalone-site/index.html'),
+              Path('/tmp/ci-portfolio-site/index.html'),
+              Path('/tmp/ci-portfolio-single.html'),
+          ):
               assert p.is_file(), f'Missing output HTML: {p}'
               html = p.read_text(encoding='utf-8')
               assert 'lang-zh' in html and 'lang-en' in html, f'Missing bilingual classes in {p}'
-          assert Path('/tmp/ci-portfolio-site/styles.css').is_file()
-          assert Path('/tmp/ci-portfolio-site/app.js').is_file()
+          for d in (Path('/tmp/ci-standalone-site'), Path('/tmp/ci-portfolio-site')):
+              assert (d / 'styles.css').is_file()
+              assert (d / 'app.js').is_file()
           print('render_portfolio positive assertions passed.')
           PY
 
+          # Standalone negative 1: unconsented phone blocked by default, allowed with --allow-phone
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path('examples/sample-portfolio.json').read_text(encoding='utf-8'))
+          data['contact']['links'].append({'label': {'zh': '手机', 'en': 'Phone'}, 'value': '13800000000', 'href': 'tel:13800000000'})
+          Path('/tmp/ci-phone-portfolio.json').write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+          PY
+          set +e
+          python3 portfolio-site/scripts/render_portfolio.py /tmp/ci-phone-portfolio.json -o /tmp/ci-phone-blocked
+          RC_PHONE=$?
+          set -e
+          test "$RC_PHONE" -ne 0
+          python3 portfolio-site/scripts/render_portfolio.py /tmp/ci-phone-portfolio.json -o /tmp/ci-phone-allowed --allow-phone
+
+          # Standalone negative 2 (--redact) + library-audited negative
           python3 - <<'PY'
           import json
           from pathlib import Path
@@ -128,10 +154,14 @@ jobs:
           PY
           set +e
           python3 portfolio-site/scripts/render_portfolio.py /tmp/ci-bad-portfolio.json \
+            -o /tmp/ci-bad-standalone --redact 内部代号北极星
+          RC_REDACT=$?
+          python3 portfolio-site/scripts/render_portfolio.py /tmp/ci-bad-portfolio.json \
             -o /tmp/ci-bad-site --audit-library examples/sample-library
-          RC=$?
+          RC_LIB=$?
           set -e
-          test "$RC" -ne 0
+          test "$RC_REDACT" -ne 0
+          test "$RC_LIB" -ne 0
 
       - name: Test render_resume.py and verify generated .docx with check_numbers.py
         run: |

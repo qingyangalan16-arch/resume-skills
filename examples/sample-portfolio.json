@@ -1,0 +1,398 @@
+{
+  "theme": "editorial-warm",
+  "default_lang": "zh",
+  "meta": {
+    "title": {
+      "zh": "林明｜运营产品与商业数据分析",
+      "en": "Lin Ming — Product & Business Analytics Portfolio"
+    },
+    "description": {
+      "zh": "基于公开可验证经历整理的中英双语个人电子简历与作品集。",
+      "en": "Bilingual editorial portfolio built from verified public experience records."
+    },
+    "monogram": "LM",
+    "brand_text": {
+      "zh": "林明",
+      "en": "Lin Ming"
+    }
+  },
+  "hero": {
+    "eyebrow": {
+      "zh": "软件工程 · 运营产品 · 商业数据分析",
+      "en": "SOFTWARE ENGINEERING / PRODUCT / ANALYTICS"
+    },
+    "status": {
+      "zh": "开放 2026 届实习与校招沟通",
+      "en": "OPEN TO 2026 OPPORTUNITIES"
+    },
+    "headline": {
+      "zh": "把一线痛点拆成*可验证的工具*",
+      "en": "Turning frontline friction into *verifiable tools*"
+    },
+    "name": {
+      "zh": "林明",
+      "en": "Lin Ming"
+    },
+    "role": {
+      "zh": "运营产品与商业数据分析",
+      "en": "Operations Product & Business Analytics"
+    },
+    "summary": {
+      "zh": "擅长从一线业务痛点切入，把模糊的需求拆成可量化的约束规则，并用 SQL、Python 或轻量 Web 原型快速验证闭环。",
+      "en": "I start from frontline operational friction, translate ambiguous workflows into measurable rules, and validate quickly with SQL, Python, and lightweight web prototypes."
+    },
+    "actions": [
+      {
+        "label": { "zh": "查看经历时间轴", "en": "Experience Timeline" },
+        "href": "#experience",
+        "style": "primary"
+      },
+      {
+        "label": { "zh": "代表开源项目", "en": "Featured Project" },
+        "href": "#projects",
+        "style": "secondary"
+      }
+    ],
+    "stats": [
+      {
+        "count": 45,
+        "suffix": "",
+        "label": { "zh": "ShiftPilot 首月种子用户", "en": "ShiftPilot First-Month Seed Users" }
+      },
+      {
+        "count": 300,
+        "suffix": "+",
+        "label": { "zh": "数据分析工作坊参与人次", "en": "Workshop Attendees" }
+      },
+      {
+        "value": "3.72 / 4.0",
+        "label": { "zh": "软件工程专业绩点（前 8%）", "en": "Software Eng. GPA (Top 8%)" }
+      }
+    ],
+    "portrait": "",
+    "portrait_note": {
+      "zh": "100% 虚构示例 · 仅收录 🟢 公开事实",
+      "en": "Fictional Example · Verified 🟢 Public Facts Only"
+    },
+    "ribbon": [
+      { "zh": "业务约束建模", "en": "Constraint Modeling" },
+      { "zh": "SQL & Python 分析", "en": "SQL & Python Analytics" },
+      { "zh": "轻量全栈原型", "en": "Full-Stack Prototyping" },
+      { "zh": "公开事实可溯源", "en": "Source-Verified Portfolio" }
+    ]
+  },
+  "about": {
+    "eyebrow": { "zh": "01 / 关于与教育", "en": "01 / ABOUT & EDUCATION" },
+    "title": {
+      "zh": "先理解一线约束，*再写第一行代码*",
+      "en": "Understand the floor, *then ship the tool*"
+    },
+    "note_kicker": {
+      "zh": "叙事与边界",
+      "en": "POSITIONING & BOUNDARIES"
+    },
+    "note_quote": {
+      "zh": "能独立做原型闭环，也守住*真实能力边界*。",
+      "en": "Ship real prototypes while staying *honest about scope*."
+    },
+    "greeting": {
+      "zh": "你好，我是林明。",
+      "en": "Hello, I'm Lin Ming."
+    },
+    "paragraphs": [
+      {
+        "zh": "在门店一线看到手工排班与高峰衔接的真实效率损耗后，我更倾向用贴近现场的工具解决具体问题，而不是只停留在纯报表或空泛方案里。",
+        "en": "After observing manual scheduling friction firsthand, I focus on building practical tools and verifiable metric workflows that directly support frontline decisions."
+      },
+      {
+        "zh": "我具备 SQL / Python 数据分析与 React / TypeScript 轻量全栈原型能力，同时明确界定自身边界：注重业务拆解与快速验证，不将实习参与夸大为资深后端或全盘主导。",
+        "en": "Combining SQL/Python analytics with React/TypeScript prototyping, I keep strict clarity on my role—separating independent builds from collaborative contributions."
+      }
+    ],
+    "education": [
+      {
+        "school": { "zh": "某理工大学", "en": "Sample University of Technology" },
+        "degree": { "zh": "软件工程 · 本科", "en": "B.Eng. in Software Engineering" },
+        "period": "2022/09 — 2026/06",
+        "details": [
+          {
+            "zh": "GPA 3.72 / 4.0（专业前 8%）；核心课程：数据结构(95)、数据库原理(94)、概率统计(92)、人机交互设计(91)",
+            "en": "GPA 3.72 / 4.0 (Top 8%); Core courses: Data Structures (95), Database Systems (94), Probability & Statistics (92), HCI Design (91)"
+          },
+          {
+            "zh": "英语六级 590 · 校级一等奖学金 2 次 · 省大学生程序设计竞赛二等奖",
+            "en": "CET-6 590 · 2x First-Class University Scholarship · Provincial Programming Contest Second Prize"
+          }
+        ]
+      }
+    ]
+  },
+  "experience": {
+    "eyebrow": { "zh": "02 / 经历时间轴", "en": "02 / EXPERIENCE TIMELINE" },
+    "title": {
+      "zh": "在真实业务与校园场景里的*实践切片*",
+      "en": "Fieldwork, analytics, and *campus leadership*"
+    },
+    "lead": {
+      "zh": "雇主实习仅展示公开方法、个人角色与非涉密内容；独立作品与校园经历保持完整公开口径。",
+      "en": "Employer internships present public methods and personal roles only; independent and campus work reflect full public records."
+    },
+    "items": [
+      {
+        "org": { "zh": "星云咖啡（连锁消费品牌）", "en": "Nebula Coffee" },
+        "org_short": { "zh": "星云", "en": "NC" },
+        "brand_color": "#b7432b",
+        "featured": true,
+        "role": { "zh": "运营数字化实习生", "en": "Operations Digitalization Intern" },
+        "period": "2025/06 — 2025/09",
+        "location": { "zh": "上海", "en": "Shanghai" },
+        "summary": {
+          "zh": "针对连锁门店手工排班耗时长与高峰衔接痛点，参与一线观察、规则原型搭建与早高峰瓶颈分析。",
+          "en": "Addressed manual store scheduling friction and morning-rush bottlenecks through constraint modeling and order-timestamp analysis."
+        },
+        "impact": [
+          {
+            "value": "Python + POS",
+            "label": { "zh": "客流预测原型方法", "en": "Traffic-Aware Prototype" }
+          },
+          {
+            "value": "L3 / L2",
+            "label": { "zh": "原型独立搭建与协同分析", "en": "Independent Build & Support" }
+          }
+        ],
+        "bullets": [
+          {
+            "zh": "**门店排班工具原型（公开方法）：**针对连锁门店手工排班耗时长且高峰易缺岗的痛点，通过访谈一线店长梳理排班约束规则，独立使用 Python 与表格脚本搭建接入 POS 小时客流预测曲线的排班生成原型，并推动小范围门店试点与两轮迭代。",
+            "en": "**Scheduling Prototype (Public Method):** Interviewed store managers to structure scheduling rules and independently built a Python & spreadsheet prototype integrated with POS hourly traffic curves, iterating twice on pilot feedback."
+          },
+          {
+            "zh": "**早高峰出杯瓶颈分析（公开方法）：**结合门店时段订单数据定位早高峰出杯瓶颈，协助运营团队形成高峰人员错峰排布建议。",
+            "en": "**Morning-Rush Bottleneck Analysis (Public Method):** Analyzed hourly store order data to locate queue bottlenecks and support staggered staffing proposals."
+          }
+        ],
+        "tags": ["Python", "约束规则建模", "POS 时段分析", "原型试点"]
+      },
+      {
+        "org": { "zh": "青岚科技（互联网平台）", "en": "Qinglan Tech" },
+        "org_short": { "zh": "青岚", "en": "QT" },
+        "brand_color": "#3487e9",
+        "featured": false,
+        "role": { "zh": "商业数据分析实习生", "en": "Business Data Analytics Intern" },
+        "period": "2024/07 — 2024/09",
+        "location": { "zh": "杭州", "en": "Hangzhou" },
+        "summary": {
+          "zh": "参与互联网渠道转化漏斗日常监控、异常下钻归因、优惠券实验复盘与 SQL 模板沉淀。",
+          "en": "Supported channel funnel monitoring, anomaly root-cause attribution, coupon A/B review, and standardized SQL templates."
+        },
+        "bullets": [
+          {
+            "zh": "**转化漏斗监控与异常归因：**使用 SQL 与 BI 看板追踪注册至首单转化漏斗，在周环比波动出现异常时先排查埋点与统计口径，再开展分维度下钻归因。",
+            "en": "**Funnel Monitoring & Attribution:** Tracked registration-to-first-order funnels in SQL and BI dashboards, verifying tracking definitions before running multi-dimensional drill-downs."
+          },
+          {
+            "zh": "**实验复盘与取数沉淀：**协助复盘 2 组新客首单券 A/B 实验，按新老用户与渠道拆分转化差异并整理下一轮实验建议；梳理标准化 SQL 取数模板并协助输出周期性经营复盘。",
+            "en": "**Experiment Review & SQL Standardization:** Assisted in reviewing 2 new-user coupon A/B experiments by cohort and channel, while standardizing recurring SQL query templates."
+          }
+        ],
+        "tags": ["SQL", "BI 看板", "漏斗归因", "A/B 实验复盘"]
+      },
+      {
+        "org": { "zh": "某理工大学数据分析协会", "en": "Sample Univ. Data Analytics Society" },
+        "org_short": { "zh": "数协", "en": "DAS" },
+        "brand_color": "#526546",
+        "featured": false,
+        "role": { "zh": "副会长", "en": "Vice President" },
+        "period": "2023/09 — 2025/06",
+        "location": { "zh": "校级社团", "en": "Campus" },
+        "summary": {
+          "zh": "负责教学工作坊与校内商户合作分析项目，推动 SQL/Python 入门教程沉淀。",
+          "en": "Led analytics workshops and student consulting projects with campus merchants."
+        },
+        "impact": [
+          {
+            "count": 8,
+            "suffix": "",
+            "label": { "zh": "数据分析入门工作坊", "en": "SQL & Python Workshops" }
+          },
+          {
+            "count": 300,
+            "suffix": "+",
+            "label": { "zh": "累计参加人次", "en": "Total Attendees" }
+          },
+          {
+            "count": 2,
+            "suffix": "",
+            "label": { "zh": "合作校内商户", "en": "Campus Merchants Served" }
+          }
+        ],
+        "bullets": [
+          {
+            "zh": "**数据分析工作坊：**策划并主讲 SQL 与 Python 数据分析入门工作坊共 8 场，累计 300+ 人次参加，课件与练习题沉淀为协会公开教程。",
+            "en": "**Analytics Workshops:** Designed and taught 8 introductory SQL and Python workshops reaching 300+ attendees, publishing slides and exercises as open society tutorials."
+          },
+          {
+            "zh": "**校内商户小票分析：**带领 5 人小组为 2 家校内咖啡与轻食商户分析一学期小票数据，提出套餐与错峰定价建议，其中一家采纳并上线午间套餐。",
+            "en": "**Campus Merchant Analysis:** Led a 5-person team analyzing a full semester of receipt data for 2 campus cafés, resulting in one merchant adopting a midday combo pricing proposal."
+          }
+        ],
+        "tags": ["SQL 教学", "Python 工作坊", "小票数据分析", "团队协作"]
+      }
+    ]
+  },
+  "skills": {
+    "eyebrow": { "zh": "03 / 核心能力", "en": "03 / CAPABILITIES" },
+    "kicker": { "zh": "工具与方法", "en": "TOOLKIT & METHOD" },
+    "display_title": {
+      "zh": "用数据定义问题，用原型*验证假设*",
+      "en": "Frame with data, *validate with prototypes*"
+    },
+    "summary": {
+      "zh": "兼顾数据分析口径严谨性与轻量工程落地能力，确保每项产出都能对应真实的业务场景与可核验证据。",
+      "en": "Bridging rigorous metric definitions with practical full-stack prototyping."
+    },
+    "index_notes": [
+      { "num": "01", "label": { "zh": "先核对口径再归因", "en": "Verify Metric Definitions First" } },
+      { "num": "02", "label": { "zh": "小范围试点迭代", "en": "Iterate via Small Pilots" } },
+      { "num": "03", "label": { "zh": "守住角色与阶段边界", "en": "Keep Role & Stage Clarity" } }
+    ],
+    "categories": [
+      {
+        "title": { "zh": "数据分析与归因", "en": "Data & Business Analytics" },
+        "description": {
+          "zh": "可独立完成指标拆解、漏斗异常归因与实验复盘分析。",
+          "en": "Independent metric decomposition, funnel attribution, and experiment evaluation."
+        },
+        "tags": ["SQL", "Python (Pandas)", "Excel", "BI 看板", "A/B 实验分析"]
+      },
+      {
+        "title": { "zh": "产品设计与原型工程", "en": "Product & Web Prototyping" },
+        "description": {
+          "zh": "具备从一线痛点抽象到轻量 Web 工具部署的独立开发能力。",
+          "en": "End-to-end delivery from workflow abstraction to live web deployment."
+        },
+        "tags": ["Figma", "Axure", "React", "TypeScript", "Node.js", "Python"]
+      },
+      {
+        "title": { "zh": "语言与跨团队协作", "en": "Communication & Workflow" },
+        "description": {
+          "zh": "中英文读写流利，擅长沉淀标准化文档与可复用模板。",
+          "en": "Bilingual technical writing, Git workflows, and cross-functional documentation."
+        },
+        "tags": ["CET-6 590", "Git", "Notion", "需求文档撰写"]
+      }
+    ]
+  },
+  "projects": {
+    "eyebrow": { "zh": "04 / 代表作品与 AI 问答", "en": "04 / PROJECTS & AI Q&A" },
+    "title": {
+      "zh": "把可复用经验做成*公开作品*",
+      "en": "Independent tools & *open Q&A*"
+    },
+    "lead": {
+      "zh": "脱离企业专有规则后的开源实践，以及基于公开白名单构建的按需 AI 问答说明。",
+      "en": "Open-source tools built from generalized workflows, paired with an allow-listed AI Q&A design."
+    },
+    "items": [
+      {
+        "title": { "zh": "ShiftPilot 轻排班助手", "en": "ShiftPilot — Lightweight Shift Scheduler" },
+        "period": "2025/10 — Present",
+        "role": { "zh": "独立开发者（开源产品项目）", "en": "Solo Developer (Open-Source)" },
+        "summary": {
+          "zh": "将通用中小门店排班问题抽象产品化，去掉所有企业专有规则，面向独立咖啡馆与小型餐饮店长开源发布。",
+          "en": "Generalized small-shop scheduling pain points into an open-source web app for independent cafés and small restaurants, stripped of any proprietary rules."
+        },
+        "metrics": [
+          { "count": 45, "suffix": "", "label": { "zh": "首月注册种子用户", "en": "First-Month Seed Users" } },
+          { "count": 18, "suffix": "", "label": { "zh": "有效反馈条目", "en": "Actionable Feedback Items" } },
+          { "count": 3, "suffix": "", "label": { "zh": "公开迭代版本", "en": "Version Iterations" } }
+        ],
+        "bullets": [
+          {
+            "zh": "**全栈独立开发与部署：**使用 React + TypeScript + Python 独立完成前后端开发与上线，支持自定义 4 类班次模板、工时冲突自动告警与 CSV 一键导出。",
+            "en": "**Full-Stack Build:** Built and deployed end-to-end with React, TypeScript, and Python, featuring 4 customizable shift templates, automatic conflict alerts, and one-click CSV export."
+          },
+          {
+            "zh": "**种子用户验证与迭代：**上线首月在垂直社群获得 45 位种子用户注册试用，围绕移动端查看与换班审批痛点收集 18 条有效反馈并完成 3 次版本迭代。",
+            "en": "**Seed User Validation:** Reached 45 seed users in month one, collecting 18 actionable feedback items around mobile viewing and shift swaps across 3 iterations."
+          }
+        ],
+        "tags": ["React", "TypeScript", "Python", "开源工具"],
+        "links": [
+          {
+            "label": { "zh": "访问 ShiftPilot 在线主页", "en": "Visit ShiftPilot" },
+            "href": "https://shiftpilot.example.com"
+          },
+          {
+            "label": { "zh": "查看个人主页", "en": "Personal Site" },
+            "href": "https://linming.example.com"
+          }
+        ]
+      }
+    ],
+    "ai_assistant": {
+      "title": {
+        "zh": "公开版「AI 经历问答助手」入口",
+        "en": "Public AI Resume Q&A Assistant"
+      },
+      "description": {
+        "zh": "知识库由 experience-library 的 export_public_kb.py --mode public 按白名单编译，仅包含 🟢 公开事实与方法论，不回答前雇主内部经营数字或未证实设想。",
+        "en": "Backed solely by the allow-listed public knowledge pack compiled via export_public_kb.py --mode public—excluding all confidential employer metrics and unverified estimates."
+      },
+      "iframe_url": "",
+      "launch_label": { "zh": "启动 AI 问答", "en": "Launch AI Q&A" },
+      "sample_questions": [
+        {
+          "zh": "在星云咖啡实习时，你是怎么搭建排班原型并完成两轮迭代的？",
+          "en": "How did you build the scheduling prototype and run two feedback iterations?"
+        },
+        {
+          "zh": "ShiftPilot 是怎么从实习观察抽象成开源工具的？",
+          "en": "How did you generalize ShiftPilot into an open-source tool?"
+        },
+        {
+          "zh": "遇到指标周环比波动时你的排查顺序是什么？",
+          "en": "What is your debugging sequence when funnel metrics fluctuate?"
+        }
+      ]
+    }
+  },
+  "gallery": [],
+  "contact": {
+    "eyebrow": { "zh": "05 / 联系与到岗意向", "en": "05 / CONTACT" },
+    "title": {
+      "zh": "欢迎聊聊*具体场景与合作*",
+      "en": "Let's talk about *real problems*"
+    },
+    "summary": {
+      "zh": "为保护个人隐私，公开主页不展示手机号；欢迎通过邮箱或项目主页联系交流。",
+      "en": "Phone numbers are omitted from the public site by design. Reach out via email or project links below."
+    },
+    "availability": {
+      "zh": "可随时到岗 · 每周实习 4–5 天 · 可持续 4 个月以上",
+      "en": "Available immediately · 4–5 days/week · 4+ months"
+    },
+    "links": [
+      {
+        "label": { "zh": "电子邮箱", "en": "Email" },
+        "value": "linming@example.com",
+        "href": "mailto:linming@example.com"
+      },
+      {
+        "label": { "zh": "个人主页", "en": "Website" },
+        "value": "linming.example.com",
+        "href": "https://linming.example.com"
+      },
+      {
+        "label": { "zh": "开源项目", "en": "ShiftPilot" },
+        "value": "shiftpilot.example.com",
+        "href": "https://shiftpilot.example.com"
+      }
+    ]
+  },
+  "footer": {
+    "note": {
+      "zh": "100% 虚构示例数据 · 仅含 🟢 公开事实 · 已通过隐私与禁用数字审计",
+      "en": "100% Fictional Example · 🟢 Public Facts Only · Privacy-Audited"
+    }
+  }
+}

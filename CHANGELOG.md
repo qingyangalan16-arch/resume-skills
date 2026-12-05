@@ -2,6 +2,24 @@
 
 All notable changes to `resume-skills` will be documented in this file.
 
+## v1.1.0 — 2026-12-05
+
+### `portfolio-site`
+- **Standalone & Library-Linked Dual-Mode Bilingual Editorial Site**: Added `portfolio-site/SKILL.md`, `portfolio-site/references/portfolio-schema.md`, and standalone `portfolio-site/references/conventions.md` to turn raw resumes/links (zero-prerequisite standalone mode) or public (`🟢`) experience-library facts into a 6-section bilingual (`zh-CN` / `en`) website (`Hero`, `About & Education`, `Experience Timeline`, `Skills`, `Projects & On-Demand AI Q&A`, `Contact`).
+- **Zero-Dependency Static Site Renderer (`scripts/render_portfolio.py`)**:
+  - Pure Python 3.9+ standard library; outputs multi-file (`index.html`, `styles.css`, `app.js`) or `--single-file` self-contained HTML.
+  - Supports two editorial themes (`editorial-warm` and `editorial-sage`), instant `zh-CN` / `en` switching with Latin serif display vs clean Chinese sans-serif separation, continuous per-organization `--timeline-color` timeline, accessible `data-count` count-up with `prefers-reduced-motion` fallback, click-to-load `data-demo-launch` AI Q&A iframe, optional lightbox gallery, responsive mobile pill navigation, and `@media print` resume styling.
+  - Always-on basic public-safety audit by default (blocking `🔴`/`🚫` markers, unconsented CN phone numbers unless `--allow-phone`, and repeatable/comma-separated `--redact` custom terms), plus optional `--audit-library` gate layering `公开导出配置.json` `redact_terms`/`drop_patterns` and hard-banned primary-card number checks.
+
+### `interview-architect`
+- **Evidence-Based Interview Architect Skill**: Added `interview-architect/SKILL.md`, `interview-architect/README.md`, 5 reference playbooks (`evidence-and-stories.md`, `question-design.md`, `domain-playbooks.md`, `mock-and-debrief.md`, `admissions.md`), 2 templates (`assets/intake-template.md`, `assets/prep-pack-template.md`), and 12 behavioral eval scenarios (`evals/scenarios.md`).
+- **7 Execution Modes & Cross-Skill Integration**: Supports `full`, `sprint`, `deep-dive`, `mock` (one-question-at-a-time with N/O scoring safeguards), `debrief` (preserving original `Q-ID`s with `NEW`/`UPDATED`/`ARCHIVED` changelogs), `admissions`, and `targeted`, connecting directly to `experience-library` (`export_public_kb.py --mode interview`, `00b_职业叙事与边界.md`) and `jd-resume` drafts while enforcing `CONFIRMED / VERIFIED / INFERRED / MISSING` boundaries.
+
+### CI, Examples & Documentation
+- Added `examples/sample-portfolio.json` (100% fictional Lin Ming persona using `🟢` public facts only).
+- Added `.github/workflows/ci.yml` covering skill frontmatter & relative Markdown link validation (0 broken links across all 4 skills and docs), `py_compile`, `export_public_kb.py`, `check_numbers.py` positive/negative cases, `render_portfolio.py` standalone/library-audited positive & negative audit checks (`--redact`, phone blocking, `--allow-phone`), and `render_resume.py` `.docx` generation + `check_numbers.py` verification.
+- Refactored root `README.md` into a 5-layer pyramid structure covering the 4-skill full-lifecycle workflow, usage scenarios, reliability guardrails, quick start, and Co-Creators attribution (`@qingyangalan16-arch` and `@ChrissyLing`).
+
 ## v1.0.0 — 2026-12-04 (Initial Public Release)
 
 ### `experience-library`

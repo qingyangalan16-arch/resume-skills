@@ -2,6 +2,19 @@
 
 All notable changes to `resume-skills` will be documented in this file.
 
+## v1.1.0 — 2026-12-06
+
+### `jd-resume`
+- **Targeted Self-Marketing Pitch (`Self-Mkt`)**: Automatically generate two ready-to-send self-marketing pitches tailored to each JD alongside the tailored resume (and available on demand in lightweight mode):
+  - **Short Opener (80–130 Chinese chars / 50–80 English words)** for Boss/chat/referral messages;
+  - **Email Cover Note (180–260 Chinese chars / 100–160 English words)** with suggested subject line mapping 2–3 core JD requirements directly to verified evidence from the tailored resume.
+- **Typography, Spacing & Visual Rhythm Overhaul (`scripts/render_resume.py` & `SKILL.md`)**:
+  - Cross-platform Chinese font resolution (`Songti SC` / `Kaiti SC` on macOS, `宋体` / `楷体` on Windows) to prevent LibreOffice from silently falling back to sans-serif `ArialUnicodeMS`.
+  - Exact fixed line pitch (`13.6pt` at `normal` 10.5pt) with Chinese `JUSTIFY` alignment and generous inter-entry breathing gaps (`+6.8pt`) so distinct internships/projects separate unmistakably.
+  - Automated layout quality checks: enforces a **≥95% minimum vertical page fill** (`--min-fill 95.0`) to eliminate awkward empty bottom space while keeping strict 1-page integrity, flags non-4-char Chinese section headers, flags mismatched bullet-label lengths within the same entry, and catches awkward half-line/orphan endings (`<58%` line width) to support full-line / inverted-pyramid tuning.
+  - Flexible experience ordering rules: internships may use chronological or reverse-chronological order to foreground the strongest track match; projects are ordered by title strength, relevance, and outcomes regardless of date.
+- Enforces the same anti-hallucination and confidentiality guardrails (only facts appearing in the tailored resume, strict L1–L3 verb discipline, zero 🔴 internal figures, and zero generic clichés).
+
 ## v1.0.0 — 2026-12-04 (Initial Public Release)
 
 ### `experience-library`

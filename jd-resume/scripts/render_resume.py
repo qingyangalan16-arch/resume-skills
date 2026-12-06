@@ -39,33 +39,53 @@ from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 from docx.shared import Cm, Emu, Pt
 
-# 密度预设（内置紧凑单页版式，normal 为默认基准）
+# 密度预设（对齐经典中文单页投行/咨询版式：段内紧行距、段间大呼吸感、正文五号/小五）
 DENSITY_PRESETS = {
     'relaxed': dict(
-        margin_t=0.80, margin_b=0.60, margin_lr=0.85,
-        name_pt=13.5, contact_pt=10.5, sec_pt=12.0, body_pt=10.5,
-        line_mult=1.12, sec_before=6.0, sec_after=2.5,
-        item_after=2.0, entry_gap=4.5, entry_before=1.5,
+        margin_t=0.85, margin_b=0.70, margin_lr=0.95,
+        name_pt=13.0, contact_pt=10.5, sec_pt=12.0, body_pt=10.5,
+        line_pt=14.4, sec_before=8.5, sec_after=2.5,
+        item_after=0.8, entry_gap=7.5, entry_before=0.0,
     ),
     'normal': dict(
-        margin_t=0.70, margin_b=0.50, margin_lr=0.75,
-        name_pt=13.0, contact_pt=10.0, sec_pt=11.5, body_pt=10.0,
-        line_mult=1.06, sec_before=5.0, sec_after=2.0,
-        item_after=1.4, entry_gap=3.5, entry_before=1.0,
+        margin_t=0.78, margin_b=0.62, margin_lr=0.95,
+        name_pt=12.5, contact_pt=10.0, sec_pt=12.0, body_pt=10.5,
+        line_pt=13.6, sec_before=7.5, sec_after=2.2,
+        item_after=0.5, entry_gap=6.8, entry_before=0.0,
     ),
     'compact': dict(
-        margin_t=0.60, margin_b=0.45, margin_lr=0.70,
-        name_pt=12.5, contact_pt=9.5, sec_pt=11.0, body_pt=9.5,
-        line_mult=1.03, sec_before=4.0, sec_after=1.5,
-        item_after=1.0, entry_gap=2.5, entry_before=0.5,
+        margin_t=0.68, margin_b=0.52, margin_lr=0.85,
+        name_pt=12.0, contact_pt=9.5, sec_pt=11.5, body_pt=10.0,
+        line_pt=12.8, sec_before=6.5, sec_after=1.8,
+        item_after=0.4, entry_gap=6.0, entry_before=0.0,
     ),
     'tight': dict(
-        margin_t=0.52, margin_b=0.40, margin_lr=0.65,
-        name_pt=12.0, contact_pt=9.5, sec_pt=10.5, body_pt=9.2,
-        line_mult=1.00, sec_before=3.2, sec_after=1.2,
-        item_after=0.7, entry_gap=2.0, entry_before=0.3,
+        margin_t=0.58, margin_b=0.45, margin_lr=0.75,
+        name_pt=11.5, contact_pt=9.5, sec_pt=11.0, body_pt=9.5,
+        line_pt=12.1, sec_before=5.5, sec_after=1.5,
+        item_after=0.2, entry_gap=5.2, entry_before=0.0,
     ),
 }
+
+
+def resolve_zh_fonts() -> Tuple[str, str]:
+    """跨平台解析中文宋体/楷体名称，确保 macOS LibreOffice 真正嵌入宋体/楷体（含真实粗体）而非回退无衬线黑体。"""
+    if sys.platform == 'darwin':
+        # macOS 简中环境下 LibreOffice 需按本地化中文名“宋体-简 / 楷体-简”才能命中 STSongti-SC 与 STKaitiSC（含 Regular/Bold）
+        fc = shutil.which('fc-match')
+        if fc:
+            try:
+                out_s = subprocess.run([fc, '宋体'], capture_output=True, text=True, timeout=3).stdout
+                out_sc = subprocess.run([fc, 'Songti SC'], capture_output=True, text=True, timeout=3).stdout
+                body = '宋体' if ('SimSun' in out_s) else ('宋体-简' if 'Songti' in out_sc else '华文宋体')
+                out_k = subprocess.run([fc, '楷体'], capture_output=True, text=True, timeout=3).stdout
+                out_kc = subprocess.run([fc, 'Kaiti SC'], capture_output=True, text=True, timeout=3).stdout
+                head = '楷体' if ('KaiTi' in out_k) else ('楷体-简' if 'Kaiti' in out_kc else '华文楷体')
+                return body, head
+            except Exception:
+                pass
+        return '宋体-简', '楷体-简'
+    return '宋体', '楷体'
 
 FULLWIDTH_PUNCT = re.compile(r'[，。；：！？（）【】“”‘’、]')
 BOLD_SPAN = re.compile(r'(\*\*[^*]+\*\*)')
@@ -198,11 +218,17 @@ def add_bottom_border(p, sz: int = 6, color: str = '000000'):
     pPr.append(pBdr)
 
 
-def configure_spacing(p, before: float = 0.0, after: float = 0.0, line_mult: float = 1.06):
+def configure_spacing(p, before: float = 0.0, after: float = 0.0,
+                      line_pt: Optional[float] = None, line_mult: Optional[float] = None):
     pf = p.paragraph_format
     pf.space_before = Pt(before)
     pf.space_after = Pt(after)
-    pf.line_spacing = line_mult
+    if line_pt is not None:
+        from docx.enum.text import WD_LINE_SPACING
+        pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+        pf.line_spacing = Pt(line_pt)
+    elif line_mult is not None:
+        pf.line_spacing = line_mult
 
 
 def add_floating_photo(p, img_bytes: bytes, printable_width_cm: float,
@@ -272,6 +298,45 @@ def collect_english_warnings(data: Dict[str, Any]) -> List[str]:
     return warns
 
 
+def collect_structure_warnings(data: Dict[str, Any]) -> List[str]:
+    """检查中文简历的标题规整度：一级标题建议统一 4 字；同段经历内小标题建议统一字数（4 字优先，或统一 6/8 字）。"""
+    if str(data.get('lang', 'zh')).lower().startswith('en'):
+        return []
+    warns: List[str] = []
+    for sec in data.get('sections', []):
+        title = str(sec.get('title', '')).strip()
+        if title and len(title) != 4:
+            warns.append(f'一级标题「{title}」为 {len(title)} 字，建议规整为 4 字（如：教育经历 / 实习经历 / 项目经历 / 核心技能）。')
+        if sec.get('type') == 'entries':
+            for ent in sec.get('entries', []):
+                labels = [
+                    str(b.get('label', '')).strip().rstrip('：:')
+                    for b in ent.get('bullets', [])
+                    if isinstance(b, dict) and str(b.get('label', '')).strip()
+                ]
+                if len(labels) >= 2:
+                    lens = {len(lb) for lb in labels}
+                    if len(lens) > 1:
+                        warns.append(
+                            f'「{ent.get("title", "")[:16]}」小标题字数不统一：'
+                            + ' / '.join(f'{lb}({len(lb)}字)' for lb in labels)
+                            + '，建议同段统一为 4 字（或统一 6/8 字）。'
+                        )
+        elif sec.get('type') == 'skills':
+            labels = [
+                str(it.get('label', '')).strip().rstrip('：:')
+                for it in sec.get('items', [])
+                if isinstance(it, dict) and str(it.get('label', '')).strip()
+            ]
+            if len(labels) >= 2 and len({len(lb) for lb in labels}) > 1:
+                warns.append(
+                    '核心技能小标题字数不统一：'
+                    + ' / '.join(f'{lb}({len(lb)}字)' for lb in labels)
+                    + '，建议统一为 4 字。'
+                )
+    return warns
+
+
 PAGE_SIZES = {
     'a4': (21.0, 29.7),
     'letter': (21.59, 27.94),
@@ -283,8 +348,9 @@ def build_docx(data: Dict[str, Any], out_path: Path, density: str,
     cfg = DENSITY_PRESETS[density]
     lang = str(data.get('lang', 'zh')).lower()
     is_en = lang.startswith('en')
-    body_ea = '宋体'
-    head_ea = '楷体' if not is_en else 'Times New Roman'
+    zh_body_font, zh_head_font = resolve_zh_fonts()
+    body_ea = 'Times New Roman' if is_en else zh_body_font
+    head_ea = 'Times New Roman' if is_en else zh_head_font
     ascii_font = 'Times New Roman'
 
     pw_cm, ph_cm = PAGE_SIZES[page_size]
@@ -311,7 +377,7 @@ def build_docx(data: Dict[str, Any], out_path: Path, density: str,
     header = data.get('header', {})
     p_name = doc.add_paragraph()
     p_name.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    configure_spacing(p_name, before=0.0, after=3.0 if photo_bytes else 2.5, line_mult=1.05)
+    configure_spacing(p_name, before=0.0, after=2.5 if photo_bytes else 2.0, line_pt=cfg['name_pt'] + 3.5)
     if photo_bytes is not None:
         add_floating_photo(p_name, photo_bytes, printable_w_cm)
     r_name = p_name.add_run(header.get('name', ''))
@@ -340,8 +406,8 @@ def build_docx(data: Dict[str, Any], out_path: Path, density: str,
         configure_spacing(
             p_contact,
             before=1.0 if r_idx == 0 else 0.5,
-            after=(2.5 if photo_bytes else 2.0) if is_last_row else 1.5,
-            line_mult=1.05,
+            after=(3.0 if photo_bytes else 2.0) if is_last_row else 1.0,
+            line_pt=cfg['contact_pt'] + 3.5,
         )
         for c_idx, item in enumerate(row_items):
             if c_idx > 0:
@@ -367,8 +433,7 @@ def build_docx(data: Dict[str, Any], out_path: Path, density: str,
     # 仅在有证件照且联系方式只有 1 行时补一个极小垫片，避免照片压到首个分节线；双行联系方式已自然撑开高度
     if photo_bytes is not None and len(contact_rows) <= 1:
         p_pad = doc.add_paragraph()
-        configure_spacing(p_pad, before=0.0, after=0.0, line_mult=1.0)
-        p_pad.paragraph_format.line_spacing = Pt(6.0)
+        configure_spacing(p_pad, before=0.0, after=0.0, line_pt=7.0)
 
     # ---- 各内容分节 ----
     sections_data = data.get('sections', [])
@@ -379,9 +444,9 @@ def build_docx(data: Dict[str, Any], out_path: Path, density: str,
         p_sec = doc.add_paragraph()
         configure_spacing(
             p_sec,
-            before=cfg['sec_before'] if s_idx > 0 else 2.0,
+            before=cfg['sec_before'] if s_idx > 0 else 2.5,
             after=cfg['sec_after'],
-            line_mult=cfg['line_mult'],
+            line_pt=cfg['sec_pt'] + 3.5,
         )
         add_bottom_border(p_sec, sz=6, color='000000')
         r_sec = p_sec.add_run(title)
@@ -390,7 +455,7 @@ def build_docx(data: Dict[str, Any], out_path: Path, density: str,
         if stype == 'education':
             for row in sec_obj.get('schools', []):
                 p = doc.add_paragraph()
-                configure_spacing(p, before=0.0, after=cfg['item_after'], line_mult=cfg['line_mult'])
+                configure_spacing(p, before=0.0, after=cfg['item_after'], line_pt=cfg['line_pt'])
                 p.paragraph_format.tab_stops.add_tab_stop(center_tab, WD_TAB_ALIGNMENT.CENTER)
                 p.paragraph_format.tab_stops.add_tab_stop(right_tab, WD_TAB_ALIGNMENT.RIGHT)
 
@@ -406,10 +471,12 @@ def build_docx(data: Dict[str, Any], out_path: Path, density: str,
             details = sec_obj.get('details', [])
             for d_i, det in enumerate(details):
                 p = doc.add_paragraph()
+                if not is_en:
+                    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
                 configure_spacing(
                     p, before=0.0,
-                    after=cfg['item_after'] if d_i < len(details) - 1 else 1.0,
-                    line_mult=cfg['line_mult'],
+                    after=cfg['item_after'] if d_i < len(details) - 1 else 0.5,
+                    line_pt=cfg['line_pt'],
                 )
                 label = det.get('label', '')
                 text = det.get('text', '')
@@ -427,8 +494,8 @@ def build_docx(data: Dict[str, Any], out_path: Path, density: str,
                 configure_spacing(
                     p1,
                     before=cfg['entry_before'] if e_i > 0 else 0.0,
-                    after=cfg['item_after'] * 0.7,
-                    line_mult=cfg['line_mult'],
+                    after=cfg['item_after'] * 0.4,
+                    line_pt=cfg['line_pt'],
                 )
                 p1.paragraph_format.tab_stops.add_tab_stop(right_tab, WD_TAB_ALIGNMENT.RIGHT)
                 rt1 = p1.add_run(ent.get('title', ''))
@@ -443,7 +510,7 @@ def build_docx(data: Dict[str, Any], out_path: Path, density: str,
                 meta = ent.get('meta', '') or ent.get('location', '')
                 if role or meta:
                     p2 = doc.add_paragraph()
-                    configure_spacing(p2, before=0.0, after=cfg['item_after'], line_mult=cfg['line_mult'])
+                    configure_spacing(p2, before=0.0, after=cfg['item_after'] * 0.6, line_pt=cfg['line_pt'])
                     p2.paragraph_format.tab_stops.add_tab_stop(right_tab, WD_TAB_ALIGNMENT.RIGHT)
                     rr = p2.add_run(role)
                     set_run_font(rr, cfg['body_pt'], bold=False, italic=is_en,
@@ -462,16 +529,18 @@ def build_docx(data: Dict[str, Any], out_path: Path, density: str,
                             set_run_font(rm, cfg['body_pt'], bold=not is_en, italic=is_en,
                                          east_asia=head_ea, ascii_font=ascii_font)
 
-                # 正文 bullets
+                # 正文 bullets（中文两端对齐；不同段经历之间通过 entry_gap 拉开清晰呼吸感）
                 bullets = ent.get('bullets', [])
                 for b_i, b in enumerate(bullets):
                     is_last = (b_i == len(bullets) - 1) and (e_i < len(entries) - 1)
                     pb = doc.add_paragraph()
+                    if not is_en:
+                        pb.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
                     configure_spacing(
                         pb,
                         before=0.0,
                         after=cfg['entry_gap'] if is_last else cfg['item_after'],
-                        line_mult=cfg['line_mult'],
+                        line_pt=cfg['line_pt'],
                     )
                     if is_en:
                         pb.paragraph_format.left_indent = Cm(0.35)
@@ -494,11 +563,13 @@ def build_docx(data: Dict[str, Any], out_path: Path, density: str,
             items = sec_obj.get('items', [])
             for k_i, item in enumerate(items):
                 pk = doc.add_paragraph()
+                if not is_en:
+                    pk.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
                 configure_spacing(
                     pk,
                     before=0.0,
-                    after=cfg['item_after'] * 1.3 if k_i < len(items) - 1 else 0.0,
-                    line_mult=cfg['line_mult'],
+                    after=cfg['item_after'] * 1.2 if k_i < len(items) - 1 else 0.0,
+                    line_pt=cfg['line_pt'],
                 )
                 if isinstance(item, dict):
                     label = item.get('label', '')
@@ -531,11 +602,15 @@ def convert_to_pdf(docx_path: Path) -> Optional[Path]:
     return pdf_path if pdf_path.exists() else None
 
 
-def inspect_pdf_and_render_png(pdf_path: Path, png_dir: Optional[Path]) -> Tuple[int, Optional[float], List[Path]]:
-    """返回 (页数, 第1页纵向填充率%, 生成的 PNG 路径列表)。"""
+def inspect_pdf_and_render_png(
+    pdf_path: Path, png_dir: Optional[Path],
+    printable_w_pt: Optional[float] = None,
+) -> Tuple[int, Optional[float], List[Path], List[str]]:
+    """返回 (页数, 第1页纵向填充率%, 生成的 PNG 路径列表, 排版半行/孤行提醒列表)。"""
     pages = 0
     fill_ratio: Optional[float] = None
     pngs: List[Path] = []
+    layout_warns: List[str] = []
 
     try:
         import fitz  # type: ignore
@@ -547,6 +622,64 @@ def inspect_pdf_and_render_png(pdf_path: Path, png_dir: Optional[Path]) -> Tuple
             blocks = p0.get_text('blocks')
             max_y = max((b[3] for b in blocks if b[4].strip()), default=0.0)
             fill_ratio = round(max_y / h * 100.0, 1) if h > 0 else None
+
+            # 检测多行正文 bullet 的末行饱满度（拦截难看的半行/孤行尾巴，辅助倒金字塔调优）
+            if printable_w_pt and printable_w_pt > 100:
+                left_x = (p0.rect.width - printable_w_pt) / 2.0
+                # 提取正文行（跳过顶部姓名联系方式），按行首含“：”或块边界切分段落
+                raw_lines = []
+                for b in p0.get_text('dict')['blocks']:
+                    if 'lines' not in b:
+                        continue
+                    for ln in b['lines']:
+                        txt = ''.join(s['text'] for s in ln['spans']).strip()
+                        if not txt:
+                            continue
+                        x0, y0, x1, y1 = ln['bbox']
+                        sz = ln['spans'][0]['size'] if ln['spans'] else 10.0
+                        if y0 < 80:  # 顶部姓名与联系方式
+                            continue
+                        raw_lines.append((y0, x0, x1, sz, txt))
+                raw_lines.sort(key=lambda r: (round(r[0], 1), r[1]))
+                # 合并同一 y 坐标上的多段（如 Tab 分列的公司+日期）
+                merged = []
+                for r in raw_lines:
+                    if merged and abs(r[0] - merged[-1][0]) < 2.2:
+                        py, px0, px1, psz, ptxt = merged[-1]
+                        merged[-1] = (py, min(px0, r[1]), max(px1, r[2]), psz, ptxt + '\t' + r[4])
+                    else:
+                        merged.append(r)
+
+                # 按正文段聚合（以 `xxx：` 或 `• ` 开头且不含 Tab 分列）
+                paras: List[List[Tuple[float, float, float, float, str]]] = []
+                for r in merged:
+                    y0, x0, x1, sz, txt = r
+                    if '\t' in txt or sz >= 11.2 or abs(x0 - left_x) > 25:
+                        if paras and paras[-1]:
+                            paras.append([])
+                        continue
+                    starts_bullet = bool(re.match(r'^(?:•\s*|[\u4e00-\u9fffA-Za-z0-9/·+]{2,14}[：:])', txt))
+                    if starts_bullet or not paras or not paras[-1]:
+                        paras.append([r])
+                    else:
+                        # 仅当与上一行间距接近正文行距才归入同一 bullet
+                        prev_y = paras[-1][-1][0]
+                        if y0 - prev_y <= 17.5:
+                            paras[-1].append(r)
+                        else:
+                            paras.append([r])
+
+                for para in paras:
+                    if len(para) >= 2:
+                        last_x0, last_x1, last_txt = para[-1][1], para[-1][2], para[-1][4]
+                        pct = (last_x1 - last_x0) / printable_w_pt * 100.0
+                        head_preview = para[0][4][:14]
+                        if pct < 58.0:
+                            sev = '孤行' if pct < 32.0 else '半行'
+                            layout_warns.append(
+                                f'[{sev} {pct:.0f}%] {head_preview}… 末行偏短 -> "{last_txt[:28]}"'
+                            )
+
         if png_dir is not None:
             png_dir.mkdir(parents=True, exist_ok=True)
             for idx, page in enumerate(doc, 1):
@@ -554,7 +687,7 @@ def inspect_pdf_and_render_png(pdf_path: Path, png_dir: Optional[Path]) -> Tuple
                 out_png = png_dir / f'{pdf_path.stem}-p{idx}.png'
                 pix.save(str(out_png))
                 pngs.append(out_png)
-        return pages, fill_ratio, pngs
+        return pages, fill_ratio, pngs, layout_warns
     except ImportError:
         pass
 
@@ -565,7 +698,7 @@ def inspect_pdf_and_render_png(pdf_path: Path, png_dir: Optional[Path]) -> Tuple
         subprocess.run([pdftoppm, '-png', '-r', '150', str(pdf_path), str(prefix)], check=False)
         pngs = sorted(png_dir.glob(f'{pdf_path.stem}-*.png'))
         pages = len(pngs)
-    return pages, fill_ratio, pngs
+    return pages, fill_ratio, pngs, layout_warns
 
 
 def main():
@@ -580,6 +713,7 @@ def main():
     ap.add_argument('--no-pdf', action='store_true', help='不生成 PDF')
     ap.add_argument('--no-png', action='store_true', help='不生成 PNG 预览')
     ap.add_argument('--png-dir', type=Path, default=None, help='PNG 预览输出目录')
+    ap.add_argument('--min-fill', type=float, default=95.0, help='单页最小纵向填充率阈值（默认 95.0%%，低于该值触发留白提醒）')
     ap.add_argument('--allow-multipage', action='store_true', help='允许超过 1 页')
     args = ap.parse_args()
 
@@ -594,6 +728,9 @@ def main():
     if is_en:
         for w in collect_english_warnings(data):
             print(f'[EN 标点提醒] {w}', file=sys.stderr)
+    else:
+        for w in collect_structure_warnings(data):
+            print(f'[标题规整提醒] {w}', file=sys.stderr)
 
     # 决定证件照：显式 --no-photo 或 英文简历默认无照（除非显式 --photo）
     photo_bytes: Optional[bytes] = None
@@ -615,11 +752,17 @@ def main():
     if not pdf_path:
         return
 
+    cfg = DENSITY_PRESETS[density]
+    pw_cm, _ = PAGE_SIZES[args.page_size]
+    printable_w_pt = (pw_cm - 2 * cfg['margin_lr']) / 2.54 * 72.0
+
     png_dir = None if args.no_png else (args.png_dir or (args.output.parent / '_preview'))
-    pages, fill_ratio, pngs = inspect_pdf_and_render_png(pdf_path, png_dir)
+    pages, fill_ratio, pngs, layout_warns = inspect_pdf_and_render_png(pdf_path, png_dir, printable_w_pt=printable_w_pt)
     print(f'PDF:  {pdf_path}')
     fill_str = f'{fill_ratio}%' if fill_ratio is not None else '未知'
     print(f'检查：共 {pages} 页｜第 1 页纵向填充率 {fill_str}')
+    for lw in layout_warns:
+        print(f'⚠️ 版面质感提醒：{lw}')
     for p in pngs:
         print(f'PNG:  {p}')
 
@@ -627,10 +770,14 @@ def main():
         print('⚠️ 溢出提醒：超过 1 页！请精简字数或改用 --density compact / tight 重跑。', file=sys.stderr)
         if not args.allow_multipage:
             sys.exit(1)
-    elif fill_ratio is not None and fill_ratio < 76.0:
-        print('ℹ️ 留白提示：页面填充率偏低（<76%），可考虑补充一条相关模块或使用 --density relaxed。')
-    elif fill_ratio is not None and fill_ratio > 95.5:
-        print('ℹ️ 紧凑提示：底部余量很紧（>95.5%），建议肉眼检查 PNG 确认 Word 打开不换页。')
+    elif fill_ratio is not None and fill_ratio < args.min_fill:
+        print(
+            f'⚠️ 留白提醒：页面纵向填充率偏低（{fill_ratio}% < {args.min_fill:.1f}%），底部有明显留白；'
+            '请优先从素材库补充高相关经历/项目模块或扩展一手可证成果细节，尽量将单页自然写满至 ≥'
+            f'{args.min_fill:.0f}%（其次再考虑调整 density）。'
+        )
+    elif fill_ratio is not None and fill_ratio > 97.4:
+        print('ℹ️ 紧凑提示：底部余量极紧（>97.4%），建议肉眼检查 PNG 确认 Word 打开不换页。')
 
 
 if __name__ == '__main__':

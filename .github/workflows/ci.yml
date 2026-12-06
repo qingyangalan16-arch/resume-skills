@@ -1,0 +1,171 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate skill structure and relative Markdown links
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          skills = ['experience-library', 'jd-resume', 'portfolio-site', 'interview-architect']
+          for sk in skills:
+              sm = Path(sk) / 'SKILL.md'
+              assert sm.is_file(), f'Missing {sm}'
+              txt = sm.read_text(encoding='utf-8')
+              m = re.match(r'^---\n(.*?)\n---\n', txt, re.S)
+              assert m, f'Invalid YAML frontmatter in {sm}'
+              fm = m.group(1)
+              assert re.search(rf'^name:\s*{re.escape(sk)}\s*$', fm, re.M), f'Missing/mismatched name in {sm}'
+              assert re.search(r'^description:\s*\S+', fm, re.M), f'Missing description in {sm}'
+
+          md_files = [Path('README.md'), Path('CHANGELOG.md')]
+          for sk in skills:
+              md_files.extend(sorted(Path(sk).rglob('*.md')))
+
+          broken = []
+          link_re = re.compile(r'\[[^\]]+\]\(([^)]+)\)')
+          for mf in md_files:
+              raw = mf.read_text(encoding='utf-8')
+              # Strip fenced code blocks and inline code spans before link extraction
+              stripped = re.sub(r'```.*?```', '', raw, flags=re.S)
+              stripped = re.sub(r'`[^`]+`', '', stripped)
+              for m in link_re.finditer(stripped):
+                  target = m.group(1).strip().split()[0].strip('<>')
+                  if not target or target.startswith(('http://', 'https://', 'mailto:', '#')):
+                      continue
+                  rel = target.split('#', 1)[0]
+                  if not rel:
+                      continue
+                  dest = (mf.parent / rel).resolve()
+                  if not dest.exists():
+                      broken.append(f'{mf}: broken link -> {target}')
+
+          assert not broken, 'Broken relative Markdown links:\n' + '\n'.join(broken)
+          print(f'Validated {len(skills)} skills and {len(md_files)} Markdown files (0 broken links).')
+          PY
+
+      - name: Syntax check all Python scripts
+        run: |
+          python3 -m py_compile \
+            experience-library/scripts/export_public_kb.py \
+            jd-resume/scripts/check_numbers.py \
+            jd-resume/scripts/render_resume.py \
+            portfolio-site/scripts/render_portfolio.py
+
+      - name: Test export_public_kb.py (public + interview)
+        run: |
+          python3 experience-library/scripts/export_public_kb.py examples/sample-library \
+            -o /tmp/ci_public_kb.md --mode public --audit /tmp/ci_public_audit.md
+          python3 experience-library/scripts/export_public_kb.py examples/sample-library \
+            -o /tmp/ci_interview_kb.md --mode interview
+          python3 - <<'PY'
+          from pathlib import Path
+          pub = Path('/tmp/ci_public_kb.md').read_text(encoding='utf-8')
+          assert Path('/tmp/ci_public_audit.md').is_file(), 'Missing audit report'
+          assert Path('/tmp/ci_interview_kb.md').is_file(), 'Missing interview KB'
+          assert 'ShiftPilot' in pub, 'Expected ShiftPilot in public KB'
+          for forbidden in ('42 万', '内部代号北极星', '18%'):
+              assert forbidden not in pub, f'Forbidden term leaked into public KB: {forbidden}'
+          print('export_public_kb assertions passed.')
+          PY
+
+      - name: Test check_numbers.py positive case
+        run: |
+          OUT=$(python3 jd-resume/scripts/check_numbers.py examples/sample-resume-draft.md examples/sample-library)
+          echo "$OUT"
+          echo "$OUT" | grep -q "0 WARN，0 MISSING"
+
+      - name: Test check_numbers.py negative case
+        run: |
+          set +e
+          OUT=$(python3 jd-resume/scripts/check_numbers.py examples/sample-resume-draft-with-errors.md examples/sample-library)
+          RC=$?
+          set -e
+          echo "$OUT"
+          test "$RC" -ne 0
+          echo "$OUT" | grep -q "2 WARN，1 MISSING"
+
+      - name: Test render_portfolio.py (standalone & library-audited modes)
+        run: |
+          # Standalone mode (no --audit-library): positive
+          python3 portfolio-site/scripts/render_portfolio.py examples/sample-portfolio.json \
+            -o /tmp/ci-standalone-site
+
+          # Library-audited mode: multi-file & single-file positive
+          python3 portfolio-site/scripts/render_portfolio.py examples/sample-portfolio.json \
+            -o /tmp/ci-portfolio-site --audit-library examples/sample-library
+          python3 portfolio-site/scripts/render_portfolio.py examples/sample-portfolio.json \
+            -o /tmp/ci-portfolio-single.html --single-file --theme editorial-sage \
+            --audit-library examples/sample-library
+          python3 - <<'PY'
+          from pathlib import Path
+          for p in (
+              Path('/tmp/ci-standalone-site/index.html'),
+              Path('/tmp/ci-portfolio-site/index.html'),
+              Path('/tmp/ci-portfolio-single.html'),
+          ):
+              assert p.is_file(), f'Missing output HTML: {p}'
+              html = p.read_text(encoding='utf-8')
+              assert 'lang-zh' in html and 'lang-en' in html, f'Missing bilingual classes in {p}'
+          for d in (Path('/tmp/ci-standalone-site'), Path('/tmp/ci-portfolio-site')):
+              assert (d / 'styles.css').is_file()
+              assert (d / 'app.js').is_file()
+          print('render_portfolio positive assertions passed.')
+          PY
+
+          # Standalone negative 1: unconsented phone blocked by default, allowed with --allow-phone
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path('examples/sample-portfolio.json').read_text(encoding='utf-8'))
+          data['contact']['links'].append({'label': {'zh': '手机', 'en': 'Phone'}, 'value': '13800000000', 'href': 'tel:13800000000'})
+          Path('/tmp/ci-phone-portfolio.json').write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+          PY
+          set +e
+          python3 portfolio-site/scripts/render_portfolio.py /tmp/ci-phone-portfolio.json -o /tmp/ci-phone-blocked
+          RC_PHONE=$?
+          set -e
+          test "$RC_PHONE" -ne 0
+          python3 portfolio-site/scripts/render_portfolio.py /tmp/ci-phone-portfolio.json -o /tmp/ci-phone-allowed --allow-phone
+
+          # Standalone negative 2 (--redact) + library-audited negative
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path('examples/sample-portfolio.json').read_text(encoding='utf-8'))
+          data['hero']['summary'] = {'zh': '包含内部代号北极星的泄露测试。', 'en': 'Leak test.'}
+          Path('/tmp/ci-bad-portfolio.json').write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+          PY
+          set +e
+          python3 portfolio-site/scripts/render_portfolio.py /tmp/ci-bad-portfolio.json \
+            -o /tmp/ci-bad-standalone --redact 内部代号北极星
+          RC_REDACT=$?
+          python3 portfolio-site/scripts/render_portfolio.py /tmp/ci-bad-portfolio.json \
+            -o /tmp/ci-bad-site --audit-library examples/sample-library
+          RC_LIB=$?
+          set -e
+          test "$RC_REDACT" -ne 0
+          test "$RC_LIB" -ne 0
+
+      - name: Test render_resume.py and verify generated .docx with check_numbers.py
+        run: |
+          pip install python-docx
+          python3 jd-resume/scripts/render_resume.py examples/sample-resume.json \
+            -o /tmp/ci-resume.docx --no-photo --no-pdf
+          python3 jd-resume/scripts/check_numbers.py /tmp/ci-resume.docx examples/sample-library

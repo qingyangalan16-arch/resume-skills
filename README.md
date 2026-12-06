@@ -4,16 +4,16 @@
 
 ![resume-skills：一个经历素材库，每个岗位一份可溯源的简历](docs/images/hero@2x.png)
 
-**English:** Four composable agent skills for Claude Code, Antigravity, and other `SKILL.md`-compatible agents covering the full career & admissions loop: **Experience Library → Tailored One-Page Resume → Bilingual Editorial Portfolio Site & AI Q&A Pack → Evidence-Based Interview Architect**. Every skill can also be installed and used **standalone with zero prerequisites**.
+**English:** Four composable agent skills for Claude Code, Antigravity, and other `SKILL.md`-compatible agents covering the full career & admissions loop: **Experience Library → Tailored One-Page Resume & Self-Mkt Pitch → Bilingual Editorial Portfolio Site & AI Q&A Pack → Evidence-Based Interview Architect**. Every skill can also be installed and used **standalone with zero prerequisites**.
 
-**中文：** 一套覆盖 **「沉淀经历 → 定制简历 → 电子简历网站 → 面试备战与复盘」** 全流程的 4 个 Agent Skills（支持 Claude Code、Antigravity 及所有 `SKILL.md` 兼容客户端）。既可以建一次经历底座「一库四用」，也**全部支持零前置单独安装、独立调用**（例如只装 `portfolio-site` 即可直接把旧简历做成双语个人主页）。
+**中文：** 一套覆盖 **「沉淀经历 → 定制简历与自荐话术 → 电子简历网站 → 面试备战与复盘」** 全流程的 4 个 Agent Skills（支持 Claude Code、Antigravity 及所有 `SKILL.md` 兼容客户端）。既可以建一次经历底座「一库四用」，也**全部支持零前置单独安装、独立调用**（例如只装 `portfolio-site` 即可直接把旧简历做成双语个人主页）。
 
 ---
 
 ## 一、10 秒看懂全链路（一库四用）
 
 ```text
-                       ┌──▶ 2. jd-resume           按 JD 挑经历、改写、数字溯源 ──▶ 单页 .docx / .pdf + 投递底稿
+                       ┌──▶ 2. jd-resume           按 JD 挑经历、改写、数字溯源 ──▶ 单页 .docx / .pdf + 岗位自荐话术 + 底稿
 1. experience-library  ├──▶ 3. portfolio-site      读取 🟢 公开事实 + 隐私审计 ──▶ 中英双语 Editorial 电子简历网站
 （只建一次事实底座）   ├──▶    export_public_kb    白名单编译                 ──▶ 网站 "AI 问答助手" 公开知识包
                        └──▶ 4. interview-architect 反推能力矩阵、深挖、模拟与复盘 ──▶ 证据卡 + 题库 + 多轮面试演练
@@ -22,7 +22,7 @@
 | 阶段 | Skill | 核心输入 | 关键产出 | 适用场景 |
 |---|---|---|---|---|
 | **阶段 1** | [`experience-library`](experience-library/SKILL.md) | 历史简历、周报、会议纪要、口述 | 模块化事实卡片 + 跨赛道叙事卡 `00b` + 问答知识包 | 盘点经历、统一口径、建唯一事实源 |
-| **阶段 2** | [`jd-resume`](jd-resume/SKILL.md) | 经历库 + 一份岗位 JD | 单页 `.docx` / `.pdf` + 覆盖/溯源底稿 + 投递台账 | 垂直赛道投递、快速出单页简历 |
+| **阶段 2** | [`jd-resume`](jd-resume/SKILL.md) | 经历库 + 一份岗位 JD | 单页 `.docx` / `.pdf` + 岗位自荐话术（Self-Mkt）+ 溯源底稿 + 台账 | 垂直赛道投递、快速出单页简历与自荐 |
 | **阶段 3** | [`portfolio-site`](portfolio-site/SKILL.md) | 经历库 `🟢` 公开事实 + `portfolio.json` | 6 段式双语静态站（多文件 / 单文件）+ 隐私审计报告 | 个人主页、电子简历链接、按需 AI 问答 |
 | **阶段 4** | [`interview-architect`](interview-architect/SKILL.md) | JD / 招生官网 + 经历库 / 简历 / 面经 | 证据矩阵、E-ID/Q-ID 题库、一次一题模拟、二面复盘 | 实习/校招/社招/研究生招生面试备战 |
 
@@ -36,17 +36,17 @@
 - **直接对 AI 说什么**：
   - *"把这几份简历、周报和项目链接整理成经历素材库，标清楚证据等级和保密边界。"*
 
-### 2. 每投一个岗位，按 JD 定制单页简历（`jd-resume`）
-- **解决什么痛点**：投 AI 产品、战略咨询、数据分析看的是同一段实习的不同侧面，一套 bullet 投所有岗位命中率低；手动调 Word 容易跨页或意外带入禁用估算值。
-- **给 AI 什么 → 直接得到什么产出**：贴入一条岗位 JD → 得到四层 JD 拆解、匹配覆盖表、严丝合缝的单页 `.docx` + `.pdf` + 预览 PNG（含可点击超链接与分赛道职业照选型）、数字溯源报告，并自动记入 `00_投递台账.md`（仅问方向时走轻量对话模式）。
+### 2. 每投一个岗位，按 JD 定制单页简历与自荐话术（`jd-resume`）
+- **解决什么痛点**：投 AI 产品、战略咨询、数据分析看的是同一段实习的不同侧面，一套 bullet 投所有岗位命中率低；手动调 Word 容易跨页、字体混乱、底部留白过多或意外带入禁用估算值；投递时还得反复重想 Boss/邮件自荐话术。
+- **给 AI 什么 → 直接得到什么产出**：贴入一条岗位 JD → 得到四层 JD 拆解、匹配覆盖表、严丝合缝的单页 `.docx` + `.pdf` + 预览 PNG（原生宋体/楷体/Times 分级、4 字标题规整、≥95% 版面饱满度、可点击超链接与分赛道职业照选型）、数字溯源报告、可直接复制发送的两档**岗位自荐话术（Self-Mkt：打招呼短版 + 邮件正文版）**，并自动记入 `00_投递台账.md`（仅问方向或只写自荐时走轻量对话模式）。
 - **直接对 AI 说什么**：
   - *"这是一份运营产品实习 JD，从素材库挑经历出一版中文单页投递简历。"*
-  - *"这个岗位我适不适合？我该突出哪几段经历？"*（轻量模式）
+  - *"这个岗位我适不适合？我该突出哪几段经历？帮我写一段打招呼自荐话术。"*（轻量模式）
 
 ### 3. 一键生成双语电子简历网站 & 网站 AI 问答包（`portfolio-site` + `export_public_kb`）
 - **解决什么痛点**：想放个人主页链接给面试官或嵌入“问问 AI 版的我”，但担心把雇主内部业绩（🔴）、未证实估算（P）或个人手机号顺手发上公网。
 - **给 AI 什么 → 直接得到什么产出**：
-  - **独立模式（零前置）**：直接把旧简历（PDF/Word/纯文本）、作品链接与口述发给 AI → 自动脱敏并生成 `portfolio.json` → 渲染支持 `zh-CN / en` 即时切换、连续时间轴、按需点击加载 AI 问答 iframe 与 `@media print` 打印排版的 6 段式 Editorial 个人网站（默认拦截 `🔴`/`🚫`、手机号与 `--redact` 敏感词）。
+  - **独立模式（零前置）**：直接把现有简历与项目链接发给 AI → 脱敏整理成结构化 `portfolio.json`，用 `render_portfolio.py` 零依赖渲染出 6 段式中英双语 Editorial 电子简历网站（双主题、连续组织时间轴、按需点击加载 AI 问答区、支持单文件输出与打印排版），默认内置基础公网安全审计。
   - **联动模式（已有素材库）**：叠加 `--audit-library` 校验全量数字与敏感词，并可用 `export_public_kb.py --mode public` 导出公网 AI 问答知识包与审计报告。
 - **直接对 AI 说什么**：
   - *"这是我的旧简历和几个作品链接，帮我脱敏后直接生成一个中英双语 Editorial 电子简历网站。"*（零前置独立模式）
@@ -70,7 +70,7 @@
 2. **确定性 Python 脚本校验（不靠模型肉眼自检）**：
    - `export_public_kb.py`：公网版走**白名单**（只放行 `open` 与显式 `🟢` / `公开版` 段落），面试版走黑名单（剥离 `🔴`）。
    - `check_numbers.py`：逐处校验简历中的数字与量级单位（`%/万/亿/倍/k/m`）是否在一手卡片有出处，命中 `🔴/🚫/不再写/估算` 一票否决。
-   - `render_resume.py`：严格执行 **1 页硬门禁**、纵向填充率检查与中英文排版隔离。
+   - `render_resume.py`：严格执行 **1 页硬门禁**、**`≥95%` 最小纵向填充率**（`--min-fill 95.0`）、4 字标题规整校验、半行/孤行末行质感检测与中英文排版隔离。
    - `render_portfolio.py`：渲染网页前**默认必跑**基础公网安全审计（拦截 `🔴/🚫`、未授权手机号及 `--redact` 敏感词）；传入 `--audit-library` 时叠加 `公开导出配置.json` 与一手卡片禁用数字校验。
 3. **增量迭代而不是每次推翻重来**：
    - 投递简历有 `00_投递台账.md` 追溯每家公司的投递版本；面试备战有稳定 `E-ID` / `Q-ID` 与 `NEW / UPDATED / ARCHIVED` 变更日志，多轮面试越磨越扎实。
@@ -81,7 +81,7 @@
 
 ### 示例单页简历效果
 
-下图由 `examples/` 里的**完全虚构**数据生成：`render_resume.py` 渲染的单页简历，其中 31 个数字全部通过 `check_numbers.py` 溯源验证。
+下图由 `examples/` 里的**完全虚构**数据生成：`render_resume.py` 渲染的单页简历（纵向填充率 95.5%、0 标题告警、0 半行/孤行），其中 44 个数字全部通过 `check_numbers.py` 溯源验证。
 
 <img src="docs/images/sample-resume.png" alt="示例单页简历" width="560">
 
@@ -90,7 +90,7 @@
 | Skill | 做什么 | 配套脚本 / 资产 |
 |---|---|---|
 | [`experience-library`](experience-library/SKILL.md) | 抽取事实拆成模块卡片，标注三把尺子；维护跨赛道叙事卡 `00b`、职业照/主页配置与高价值缺失追问 | [`export_public_kb.py`](experience-library/scripts/export_public_kb.py)：公网问答包白名单导出 + 私密模拟面试包 + 审计报告 |
-| [`jd-resume`](jd-resume/SKILL.md) | 四层拆解 JD，选经历、排顺序、改写中/英文 bullet；输出可编辑 `.docx` + 单页 `.pdf` + 覆盖溯源底稿并登记投递台账 | [`check_numbers.py`](jd-resume/scripts/check_numbers.py)：数字与红线溯源<br>[`render_resume.py`](jd-resume/scripts/render_resume.py)：单页 `.docx`/`.pdf`/PNG 渲染 |
+| [`jd-resume`](jd-resume/SKILL.md) | 四层拆解 JD，选经历、灵活排序、改写中/英文 bullet；输出可编辑 `.docx` + 单页 `.pdf` + 岗位自荐话术（Self-Mkt）+ 溯源底稿并登记投递台账 | [`check_numbers.py`](jd-resume/scripts/check_numbers.py)：数字与红线溯源<br>[`render_resume.py`](jd-resume/scripts/render_resume.py)：单页 `.docx`/`.pdf`/PNG 渲染与 `≥95%` / 半行质感质检 |
 | [`portfolio-site`](portfolio-site/SKILL.md) | 读取 `🟢` 公开事实生成 6 段式双语 Editorial 个人电子简历与作品集网站（双主题、连续时间轴、按需 AI 问答、打印排版） | [`render_portfolio.py`](portfolio-site/scripts/render_portfolio.py)：零依赖多文件/单文件渲染 + `--audit-library` 隐私数字门禁 |
 | [`interview-architect`](interview-architect/SKILL.md) | 以面试官视角覆盖求职与申研 7 种备战模式（`full/sprint/deep-dive/mock/debrief/admissions/targeted`） | 纯 Markdown 零脚本依赖，内置 5 份方法论指南、2 份模板与 12 个评估场景（见 [`interview-architect/README.md`](interview-architect/README.md)） |
 
@@ -183,7 +183,7 @@ python3 jd-resume/scripts/check_numbers.py examples/sample-resume-draft.md examp
 # 2b. 看它怎么报警：故意写错的底稿（禁写目标、保密数据、单位写错）应得到 2 WARN + 1 MISSING
 python3 jd-resume/scripts/check_numbers.py examples/sample-resume-draft-with-errors.md examples/sample-library
 
-# 3. 渲染单页 .docx / .pdf / 预览 PNG（含双行居中表头与可点击超链接）
+# 3. 渲染单页 .docx / .pdf / 预览 PNG（含双行居中表头、可点击超链接与 ≥95% 质感自检）
 python3 jd-resume/scripts/render_resume.py examples/sample-resume.json \
   -o /tmp/sample_resume.docx --no-photo
 

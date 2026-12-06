@@ -2,23 +2,36 @@
 
 All notable changes to `resume-skills` will be documented in this file.
 
-## v1.1.0 — 2026-12-05
+## v1.2.0 — 2026-12-06 (Co-Created with `@ChrissyLing`)
 
-### `portfolio-site`
+### `portfolio-site` (by `@ChrissyLing`)
 - **Standalone & Library-Linked Dual-Mode Bilingual Editorial Site**: Added `portfolio-site/SKILL.md`, `portfolio-site/references/portfolio-schema.md`, and standalone `portfolio-site/references/conventions.md` to turn raw resumes/links (zero-prerequisite standalone mode) or public (`🟢`) experience-library facts into a 6-section bilingual (`zh-CN` / `en`) website (`Hero`, `About & Education`, `Experience Timeline`, `Skills`, `Projects & On-Demand AI Q&A`, `Contact`).
 - **Zero-Dependency Static Site Renderer (`scripts/render_portfolio.py`)**:
   - Pure Python 3.9+ standard library; outputs multi-file (`index.html`, `styles.css`, `app.js`) or `--single-file` self-contained HTML.
   - Supports two editorial themes (`editorial-warm` and `editorial-sage`), instant `zh-CN` / `en` switching with Latin serif display vs clean Chinese sans-serif separation, continuous per-organization `--timeline-color` timeline, accessible `data-count` count-up with `prefers-reduced-motion` fallback, click-to-load `data-demo-launch` AI Q&A iframe, optional lightbox gallery, responsive mobile pill navigation, and `@media print` resume styling.
   - Always-on basic public-safety audit by default (blocking `🔴`/`🚫` markers, unconsented CN phone numbers unless `--allow-phone`, and repeatable/comma-separated `--redact` custom terms), plus optional `--audit-library` gate layering `公开导出配置.json` `redact_terms`/`drop_patterns` and hard-banned primary-card number checks.
 
-### `interview-architect`
+### `interview-architect` (by `@ChrissyLing`)
 - **Evidence-Based Interview Architect Skill**: Added `interview-architect/SKILL.md`, `interview-architect/README.md`, 5 reference playbooks (`evidence-and-stories.md`, `question-design.md`, `domain-playbooks.md`, `mock-and-debrief.md`, `admissions.md`), 2 templates (`assets/intake-template.md`, `assets/prep-pack-template.md`), and 12 behavioral eval scenarios (`evals/scenarios.md`).
 - **7 Execution Modes & Cross-Skill Integration**: Supports `full`, `sprint`, `deep-dive`, `mock` (one-question-at-a-time with N/O scoring safeguards), `debrief` (preserving original `Q-ID`s with `NEW`/`UPDATED`/`ARCHIVED` changelogs), `admissions`, and `targeted`, connecting directly to `experience-library` (`export_public_kb.py --mode interview`, `00b_职业叙事与边界.md`) and `jd-resume` drafts while enforcing `CONFIRMED / VERIFIED / INFERRED / MISSING` boundaries.
 
-### CI, Examples & Documentation
+### CI, Examples & Documentation (by `@ChrissyLing`)
 - Added `examples/sample-portfolio.json` (100% fictional Lin Ming persona using `🟢` public facts only).
 - Added `.github/workflows/ci.yml` covering skill frontmatter & relative Markdown link validation (0 broken links across all 4 skills and docs), `py_compile`, `export_public_kb.py`, `check_numbers.py` positive/negative cases, `render_portfolio.py` standalone/library-audited positive & negative audit checks (`--redact`, phone blocking, `--allow-phone`), and `render_resume.py` `.docx` generation + `check_numbers.py` verification.
 - Refactored root `README.md` into a 5-layer pyramid structure covering the 4-skill full-lifecycle workflow, usage scenarios, reliability guardrails, quick start, and Co-Creators attribution (`@qingyangalan16-arch` and `@ChrissyLing`).
+
+## v1.1.0 — 2026-12-06
+
+### `jd-resume`
+- **Targeted Self-Marketing Pitch (`Self-Mkt`)**: Automatically generate two ready-to-send self-marketing pitches tailored to each JD alongside the tailored resume (and available on demand in lightweight mode):
+  - **Short Opener (80–130 Chinese chars / 50–80 English words)** for Boss/chat/referral messages;
+  - **Email Cover Note (180–260 Chinese chars / 100–160 English words)** with suggested subject line mapping 2–3 core JD requirements directly to verified evidence from the tailored resume.
+- **Typography, Spacing & Visual Rhythm Overhaul (`scripts/render_resume.py` & `SKILL.md`)**:
+  - Cross-platform Chinese font resolution (`Songti SC` / `Kaiti SC` on macOS, `宋体` / `楷体` on Windows) to prevent LibreOffice from silently falling back to sans-serif `ArialUnicodeMS`.
+  - Exact fixed line pitch (`13.6pt` at `normal` 10.5pt) with Chinese `JUSTIFY` alignment and generous inter-entry breathing gaps (`+6.8pt`) so distinct internships/projects separate unmistakably.
+  - Automated layout quality checks: enforces a **≥95% minimum vertical page fill** (`--min-fill 95.0`) to eliminate awkward empty bottom space while keeping strict 1-page integrity, flags non-4-char Chinese section headers, flags mismatched bullet-label lengths within the same entry, and catches awkward half-line/orphan endings (`<58%` line width) to support full-line / inverted-pyramid tuning.
+  - Flexible experience ordering rules: internships may use chronological or reverse-chronological order to foreground the strongest track match; projects are ordered by title strength, relevance, and outcomes regardless of date.
+- Enforces the same anti-hallucination and confidentiality guardrails (only facts appearing in the tailored resume, strict L1–L3 verb discipline, zero 🔴 internal figures, and zero generic clichés).
 
 ## v1.0.0 — 2026-12-04 (Initial Public Release)
 

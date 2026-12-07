@@ -38,6 +38,7 @@ DEFAULT_EXCLUDE = ['README.md', '10_*', '11_*', '12_*', '*归档*', '*archive*']
 META_SECTIONS = re.compile(
     r'^(?:保密分级|待核|待确认|待你确认|不写的|表述边界|技术表述边界|使用边界|'
     r'当前简历在用的版本|推荐组合|怎么写才不过线|按\s*JD\s*快速取材|网站.*AI\s*问答|'
+    r'可用写法|面试讲法|分方向写法|'
     r'其他发现|重点文件|标签)'
 )
 # 仅公网版跳过的小节（如求职固定配置、职业照资产或标题显式写明不进公网/不对外的小节）
@@ -48,7 +49,9 @@ HARD_BAN_LINE = re.compile(
     r'🚫|禁止误写|禁止使用|以后简历不写|简历不写|不再写|不再使用|不要使用|'
     r'用户已否定|已被本人否定|是当时的估算|没有测量记录|明确写为目标，不能写成'
 )
-PENDING_WORDS = re.compile(r'待核|待确认|待补|需核验|需确认|尚未找到|暂未找到|没有找到|未找到')
+PENDING_WORDS = re.compile(
+    r'待核|待确认|待本人确认|待补|需核验|需确认|未确认|口径冲突|冲突|尚未找到|暂未找到|没有找到|未找到'
+)
 NOT_EXTERNAL = re.compile(r'不外用|不对外|仅内部|内部使用')
 # 仅公网版剔除的通用编辑注记（用户自己库里的特有说法放配置的 drop_patterns）
 PUBLIC_INTERNAL_MEMO = re.compile(
@@ -68,7 +71,7 @@ LOCAL_PATH = re.compile(r'(?:/Volumes/[^`)\s，。；]+|/Users/[^`)\s，。；]+
 BACKTICK_FILE = re.compile(r'`[^`]*(?:\.docx|\.xlsx|\.pptx|\.pdf|\.json|\.html|\.txt|\.md|/)[^`]*`')
 PHONE_CN = re.compile(r'(?<!\d)1[3-9]\d{9}(?!\d)')
 EMAIL = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
-BANNED_NUM_FIND = re.compile(r'(\d+(?:\.\d+)?\s*[%％]|\d+\s*(?:万|亿|人|分钟|项))')
+BANNED_NUM_FIND = re.compile(r'(\d+(?:\.\d+)?\s*(?:[%％]|(?:[Ww万]|亿|人|分钟|项)\+?))')
 BOLD_LABEL = re.compile(r'^\*\*[^*]{1,40}\*\*')
 PUBLIC_LABEL = re.compile(r'^(?:[-*]\s*)?\*\*公开版')
 
@@ -129,7 +132,9 @@ def init_config(lib: Path) -> None:
              if not f.name.startswith('._') and not (SKIP_DIRS & set(f.relative_to(lib).parts[:-1]))]
     cfg = {
         '_说明': '公网问答包白名单。open=本人作品/论文/校园，默认可公开；restricted=雇主实习等，只收 🟢 和 **公开版 段落；'
-                 'exclude=不进包。没列出的文件按 public_default 处理。drop_patterns：正则，命中即整行剔除（适合自己库里的写作备忘句式）；redact_terms：出现即整行剔除的词（门店名、未公开日期、同事称呼等）。',
+                 'exclude=不进包。没列出的文件按 public_default 处理。drop_patterns：正则，命中即整行剔除（适合自己库里的写作备忘句式）；'
+                 'redact_terms：出现即整行剔除的词（门店名、未公开日期、同事称呼等）。'
+                 '注意：export_public_kb.py 公网版已自动剥离邮箱与手机号，若要在 portfolio-site 公开展示邮箱，请勿将公开邮箱填入 redact_terms。',
         'public_default': 'restricted',
         'public': {'open': [], 'restricted': [f for f in files if public_level(f, {'public': {'open': [], 'restricted': [], 'exclude': []}, 'public_default': 'restricted'}) != 'exclude'],
                    'exclude': []},
@@ -190,19 +195,73 @@ def split_sections(text: str) -> List[Tuple[int, str, List[Tuple[int, str]]]]:
     return blocks
 
 
+def _split_clauses_with_trailing_parens(line: str) -> List[str]:
+    """按顶层分句符（；;。|）切分，不拆开括号内部，且将句末标点后紧邻的引用/分级括号归入前一句。"""
+    clauses: List[str] = []
+    buf: List[str] = []
+    depth = 0
+    i = 0
+    n = len(line)
+    while i < n:
+        ch = line[i]
+        if ch in '（(':
+            depth += 1
+            buf.append(ch)
+            i += 1
+        elif ch in '）)':
+            if depth > 0:
+                depth -= 1
+            buf.append(ch)
+            i += 1
+        elif depth == 0 and ch in '；;。|':
+            buf.append(ch)
+            i += 1
+            if ch != '|':
+                while i < n:
+                    j = i
+                    while j < n and line[j] in ' \t':
+                        j += 1
+                    if j < n and line[j] in '（(':
+                        p_depth = 0
+                        k = j
+                        while k < n:
+                            if line[k] in '（(':
+                                p_depth += 1
+                            elif line[k] in '）)':
+                                p_depth -= 1
+                                if p_depth == 0:
+                                    k += 1
+                                    break
+                            k += 1
+                        buf.append(line[i:k])
+                        i = k
+                    else:
+                        break
+            clauses.append(''.join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+            i += 1
+    if buf:
+        clauses.append(''.join(buf))
+    return clauses
+
+
 def drop_marked_clauses(line: str, marks: Tuple[str, ...]) -> str:
-    """按分句（；。和表格列）剔除带指定标记的分句，保留其余分句。"""
+    """按分句（；。和表格列）剔除带指定标记的分句，保留其余分句及行首缩进。"""
     if not any(m in line for m in marks):
         return line
-    parts = re.split(r'([；;。|])', line)
+    clauses = _split_clauses_with_trailing_parens(line)
     kept: List[str] = []
-    for i in range(0, len(parts), 2):
-        chunk = parts[i]
-        sep = parts[i + 1] if i + 1 < len(parts) else ''
-        if any(m in chunk for m in marks):
+    kept_first = False
+    for idx, clause in enumerate(clauses):
+        if any(m in clause for m in marks):
             continue
-        kept.append(chunk + sep)
-    return ''.join(kept).strip()
+        if idx == 0:
+            kept_first = True
+        kept.append(clause)
+    res = ''.join(kept).rstrip()
+    return res if kept_first else res.lstrip()
 
 
 def sanitize(line: str, mode: str) -> str:
@@ -215,9 +274,9 @@ def sanitize(line: str, mode: str) -> str:
         line = USER_CONFIRM_PAREN.sub('', line)
         line = re.sub(r'[（(]\s*[ABCP]\s*[，,、]?\s*[）)]', '', line)
     else:
-        # 面试：标记括号多是"（🔴 只讲方法）"这类说明，先去括号，再剔除正文里的 🔴 分句
-        line = MARKER_PAREN.sub('', line)
+        # 面试：先按分句剔除含 🔴 的条款（包括末尾来源/分级括号里的 🔴），再剥除其余非 🔴 标记括号
         line = drop_marked_clauses(line, ('🔴',))
+        line = MARKER_PAREN.sub('', line)
     line = SOURCE_TAG_PAREN.sub('', line)
     line = LOCAL_PATH.sub('', line)
     line = BACKTICK_FILE.sub('', line)
@@ -228,7 +287,7 @@ def sanitize(line: str, mode: str) -> str:
         line = PENDING_PAREN.sub('', line)
         line = line.replace('🟢', '')
     line = re.sub(r'[（(]\s*[、，,；;：:]*\s*[）)]', '', line)
-    line = re.sub(r'[ \t]{2,}', ' ', line)
+    line = re.sub(r'(?<=\S)[ \t]{2,}', ' ', line)
     return line.rstrip()
 
 
@@ -288,7 +347,10 @@ def process_blacklist(path: Path, rel: str, mode: str, track: Optional[str], aud
         if not is_ladder:
             for _, l in lines:
                 if HARD_BAN_LINE.search(l):
-                    banned |= {m.group(1).replace(' ', '').replace('％', '%') for m in BANNED_NUM_FIND.finditer(l)}
+                    banned |= {
+                        re.sub(r'(?<=\d)[Ww]', '万', m.group(1).replace(' ', '').replace('％', '%'))
+                        for m in BANNED_NUM_FIND.finditer(l)
+                    }
         blk: List[str] = []
         drop_cols: Set[int] = set()
         for i, (lno, line) in enumerate(lines):
@@ -326,7 +388,7 @@ def process_blacklist(path: Path, rel: str, mode: str, track: Optional[str], aud
                 audit.record_strip('禁令/禁写估算', f'{rel}:{lno}', s)
                 continue
             if banned:
-                norm = s.replace(' ', '').replace('％', '%')
+                norm = re.sub(r'(?<=\d)[Ww]', '万', s.replace(' ', '').replace('％', '%'))
                 hit = next((b for b in banned if b in norm), None)
                 if hit:
                     audit.record_strip(f'同节禁用数字({hit})', f'{rel}:{lno}', s)
@@ -335,8 +397,7 @@ def process_blacklist(path: Path, rel: str, mode: str, track: Optional[str], aud
                 audit.record_strip('🔴/🟡 条目', f'{rel}:{lno}', s)
                 continue
             if mode == 'public':
-                tmp = PENDING_PAREN.sub('', s)
-                if PENDING_WORDS.search(tmp) and '✅' not in tmp:
+                if (PENDING_PAREN.search(s) or PENDING_WORDS.search(s)) and '✅' not in s:
                     audit.record_strip('待核/未证实', f'{rel}:{lno}', s)
                     continue
                 if re.match(r'^(?:[-*]\s*)?\*\*(?:证据|保密|公开口径|本人角色（)', s):
@@ -443,8 +504,7 @@ def process_whitelist(path: Path, rel: str, audit: AuditLog) -> List[str]:
         if re.match(r'^(?:[-*]\s*)?\*\*(?:证据|保密|公开口径|本人角色（)', s):
             audit.record_strip('内部管理注记', f'{rel}:{lno}', s)
             continue
-        tmp = PENDING_PAREN.sub('', s)
-        if PENDING_WORDS.search(tmp) and '✅' not in tmp:
+        if (PENDING_PAREN.search(s) or PENDING_WORDS.search(s)) and '✅' not in s:
             audit.record_strip('待核/未证实', f'{rel}:{lno}', s)
             continue
         if NOT_EXTERNAL.search(s):

@@ -2,6 +2,26 @@
 
 All notable changes to `resume-skills` will be documented in this file.
 
+## v1.2.1 — 2026-12-07
+
+### Bug Fixes (E2E Audit & Parsing Hardening)
+- **`jd-resume/scripts/check_numbers.py`**:
+  - Added full `W`/`w` magnitude unit normalization to `万` (including `10W+`, `42w+`, `5W人`) across `NUM_TOKEN`, `normalize_unit`, and `unit_matches_in_line`.
+  - Excluded exam/certificate level codes (`CET-4`, `CET-6`, `TEM-4`, `TEM-8`) before number extraction so level digits are not audited as business metrics.
+  - Updated `section_has_caution` to inspect `section_heading` and expanded `SOFT_CAUTION` with `待本人确认` and `口径冲突`; added `后台`, `账号`, and `直播` to `STOP_BIGRAMS` to avoid false cross-matches.
+- **`jd-resume/scripts/render_resume.py`**:
+  - Wrapped `python-docx` imports with an actionable Chinese/English `ImportError` prompt and exit code `2` instead of an unhandled traceback.
+- **`experience-library/scripts/export_public_kb.py` & `SKILL.md`**:
+  - Fixed `interview` mode clause sanitization so `🔴`-marked clauses (including trailing `(S1；B；🔴 ...)` tags) are dropped before stripping non-`🔴` marker parentheses.
+  - Checked `PENDING_PAREN` (`（C｜待核）`) before stripping in `public` mode and expanded `PENDING_WORDS` (`口径冲突|待本人确认|未确认|冲突`) to prevent unverified conflict items from leaking into `public_kb.md`.
+  - Added `可用写法|面试讲法|分方向写法` to `META_SECTIONS`, preserved leading 2-space Markdown list indentation during inline whitespace collapse, added `W`/`w` support to `BANNED_NUM_FIND`, and clarified email/phone auto-stripping vs `redact_terms` in `--init-config` and `SKILL.md`.
+- **`portfolio-site/scripts/render_portfolio.py` & `references/portfolio-schema.md`**:
+  - Added `W`/`w` unit normalization (`w` → `万`) and expanded `HARD_BAN` (`严禁|切勿|不得写|不要写|禁用`).
+  - Enforced strict banned-number veto when `bans` is non-empty unless a clean fact has strictly higher context overlap (`clean_score > ban_score and clean_score >= 1`), and selected the highest-overlap clean match for `OK` attribution.
+  - Excluded `contact.links` (entries with `href`) from `.metric.zh/.en` labeling in `collect_portfolio_texts`, and added bilingual `value` and `suffix` support across `stats`, `impact`, and `metrics`.
+- **CI Regression Coverage**:
+  - Added automated regression checks in `.github/workflows/ci.yml` for `W`/`w` unit interception, `CET-6` skipping, `## 待核` caution detection, `interview` trailing `🔴` paren stripping, `public` conflict/indent handling, and bilingual portfolio metrics.
+
 ## v1.2.0 — 2026-12-06 (Co-Created with `@ChrissyLing`)
 
 ### `portfolio-site` (by `@ChrissyLing`)

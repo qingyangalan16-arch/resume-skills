@@ -32,6 +32,7 @@ DERIVED_PREFIXES = ('00b_',)
 # 审计正则（与 export_public_kb.py / check_numbers.py 保持同源红线）
 HARD_BAN = re.compile(
     r'🔴|不外用|不再写|以后简历不写|简历不写|不再使用|不要使用|禁止误写|禁止使用|🚫|不写[“"「：:]'
+    r'|严禁|切勿|不得写|不要写|禁用'
     r'|用户已否定|不能写成已达成|不能写成结果|没有测量记录'
     r'|是当时的估算|估算出来|纯估算|估算值|（P）|\(P\)|\bP｜|目标值'
 )
@@ -44,13 +45,14 @@ DATE_RE = re.compile(
     re.I,
 )
 ZERO_TO_ONE_RE = re.compile(r'(?<!\d)0\s*(?:到|至|-|—|–|→|->)\s*1(?!\d)')
+EXAM_LEVEL_RE = re.compile(r'\b(?:CET|TEM)[-\s]?(?:4|6|8)(?:/[468])?\b', re.I)
 PHONE_CN_RE = re.compile(r'(?<!\d)1[3-9]\d{9}(?!\d)')
 IGNORE_EXACT = {'985', '211'}
 NUM_TOKEN_RE = re.compile(
     r'(?<![A-Za-z\d.])'
     r'(\d+(?:,\d{3})*(?:\.\d+)?)'
     r'(\+)?'
-    r'\s*(?:(%|％|亿元|亿美元|亿|万元|万人次|万人|万|千|倍|bn|mn|m|k)(?![A-Za-z]))?'
+    r'(?:\s*(%|％|亿元|亿美元|亿|万元|万人次|万人|万|千|倍|bn|mn|m|k|w)(?![A-Za-z])(\+)?)?'
     r'(?![A-Za-z\d]|\.\d)',
     re.I,
 )
@@ -168,7 +170,7 @@ def normalize_unit(raw_unit: Optional[str]) -> str:
         return '%'
     if u.startswith('亿'):
         return '亿'
-    if u.startswith('万'):
+    if u.startswith('万') or u == 'w':
         return '万'
     if u == '千':
         return '千'
@@ -192,15 +194,17 @@ def extract_ctx_words(snippet: str) -> Set[str]:
 
 
 def extract_nums(text: str) -> List[Tuple[str, str, str]]:
-    """返回 [(display, core, unit)]，自动跳过日期、0-1 与 985/211。"""
+    """返回 [(display, core, unit)]，自动跳过日期、0-1、等级考试代号与 985/211。"""
     clean = DATE_RE.sub(lambda m: ' ' * len(m.group(0)), text)
     clean = ZERO_TO_ONE_RE.sub(lambda m: ' ' * len(m.group(0)), clean)
+    clean = EXAM_LEVEL_RE.sub(lambda m: ' ' * len(m.group(0)), clean)
     hits: List[Tuple[int, str, str, str]] = []
     occupied: List[Tuple[int, int]] = []
     for m in NUM_TOKEN_RE.finditer(clean):
         core = m.group(1).replace(',', '')
         plus = m.group(2) or ''
         raw_unit = m.group(3) or ''
+        post_plus = m.group(4) or ''
         unit = normalize_unit(raw_unit)
         if not core or core in IGNORE_EXACT:
             continue
@@ -210,7 +214,7 @@ def extract_nums(text: str) -> List[Tuple[str, str, str]]:
             continue
         if re.fullmatch(r'(?:19|20)\d{2}', core) and not unit:
             continue
-        hits.append((m.start(), f'{core}{plus}{raw_unit}', core, unit))
+        hits.append((m.start(), f'{core}{plus}{raw_unit}{post_plus}', core, unit))
         occupied.append((m.start(), m.end()))
     for m in CN_RATIO_RE.finditer(clean):
         if any(a <= m.start() < b for a, b in occupied):
@@ -233,14 +237,20 @@ def collect_portfolio_texts(data: Dict[str, Any]) -> Tuple[List[Tuple[str, str]]
 
     def walk(node: Any, path: str) -> None:
         if isinstance(node, dict):
-            # 统计项 / impact 项把数值 + suffix + label 拼成完整上下文供数字审计
-            if ('count' in node or 'value' in node) and 'label' in node:
-                num_str = str(node['count']) + str(node.get('suffix', '')) if 'count' in node else str(node.get('value', ''))
+            # 统计项 / impact 项（排除带 href 的 contact.links）把数值 + suffix + label 拼成完整上下文供数字审计
+            is_metric_node = ('count' in node or 'value' in node) and 'label' in node and 'href' not in node
+            if is_metric_node:
+                if 'count' in node and node['count'] is not None:
+                    suf_zh, suf_en = bi_pair(node.get('suffix', ''))
+                    num_zh = f"{node['count']}{suf_zh}"
+                    num_en = f"{node['count']}{suf_en}"
+                else:
+                    num_zh, num_en = bi_pair(node.get('value', ''))
                 zh_lbl, en_lbl = bi_pair(node['label'])
-                if zh_lbl:
-                    texts.append((f'{path}.metric.zh', f'{zh_lbl} {num_str}'))
-                if en_lbl and en_lbl != zh_lbl:
-                    texts.append((f'{path}.metric.en', f'{en_lbl} {num_str}'))
+                if zh_lbl or num_zh:
+                    texts.append((f'{path}.metric.zh', f'{zh_lbl} {num_zh}'.strip()))
+                if (en_lbl and en_lbl != zh_lbl) or (num_en and num_en != num_zh):
+                    texts.append((f'{path}.metric.en', f'{en_lbl} {num_en}'.strip()))
             if set(node.keys()) <= {'zh', 'en'}:
                 for lang_k in ('zh', 'en'):
                     if isinstance(node.get(lang_k), str) and node[lang_k].strip():
@@ -252,7 +262,7 @@ def collect_portfolio_texts(data: Dict[str, Any]) -> Tuple[List[Tuple[str, str]]
                 if k == 'href' and isinstance(v, str) and v.strip():
                     hrefs.append((f'{path}.href', v))
                     continue
-                if k in {'count', 'value', 'suffix'} and ('count' in node or 'value' in node) and 'label' in node:
+                if k in {'count', 'value', 'suffix'} and is_metric_node:
                     continue
                 walk(v, f'{path}.{k}' if path else k)
         elif isinstance(node, list):
@@ -396,27 +406,28 @@ def audit_portfolio(
             bans = banned_map.get(key, [])
             cleans = clean_map.get(key, [])
             if bans:
+                best_ban = max(bans, key=lambda item: len(ctx & item.ctx))
+                ban_score = len(ctx & best_ban.ctx)
                 if not cleans:
-                    b = bans[0]
                     failed = True
                     findings.append(AuditFinding(
                         'FAIL', 'BANNED_NUMBER', path,
-                        f'数字 {display} 命中硬禁令 {b.rel_path}:{b.line_no}（{b.ban_kw}）'
+                        f'数字 {display} 命中硬禁令 {best_ban.rel_path}:{best_ban.line_no}（{best_ban.ban_kw}）'
                     ))
                     continue
-                # 若同数字同时有干净事实与禁用记录，比较局部上下文重合度
-                best_ban = max(bans, key=lambda item: len(ctx & item.ctx))
+                # 若同数字同时有干净事实与禁用记录，默认拦停；仅当干净事实上下文重合度严格更高且至少命中 1 个词才放行
                 best_clean = max(cleans, key=lambda item: len(ctx & item.ctx))
-                if len(ctx & best_ban.ctx) >= len(ctx & best_clean.ctx) and len(ctx & best_ban.ctx) >= 1:
+                clean_score = len(ctx & best_clean.ctx)
+                if not (clean_score > ban_score and clean_score >= 1):
                     failed = True
                     findings.append(AuditFinding(
                         'FAIL', 'BANNED_NUMBER', path,
-                        f'数字 {display} 上下文命中禁令 {best_ban.rel_path}:{best_ban.line_no}（{best_ban.ban_kw}）'
+                        f'数字 {display} 命中硬禁令 {best_ban.rel_path}:{best_ban.line_no}（{best_ban.ban_kw}）'
                     ))
                     continue
             if cleans:
-                c = cleans[0]
-                findings.append(AuditFinding('OK', 'NUMBER', path, f'{display} → {c.rel_path}:{c.line_no}'))
+                best_clean = max(cleans, key=lambda item: len(ctx & item.ctx))
+                findings.append(AuditFinding('OK', 'NUMBER', path, f'{display} → {best_clean.rel_path}:{best_clean.line_no}'))
             else:
                 findings.append(AuditFinding('INFO', 'NUMBER', path, f'{display}（未命中硬禁令）'))
 
@@ -1559,17 +1570,34 @@ def build_js() -> str:
 
 # ---------------------------------------------------------------- HTML 构建
 
-def render_metric_value(item: Dict[str, Any]) -> str:
+def render_metric_value(item: Dict[str, Any], tag: str = 'strong', cls: str = '') -> str:
+    cls_attr = f' class="{esc(cls)}"' if cls else ''
     if 'count' in item and item['count'] is not None:
         try:
             num = int(float(item['count']))
         except (TypeError, ValueError):
             num = 0
-        suffix = str(item.get('suffix') or '')
-        display = f'{num:,}{suffix}'
-        return f'<strong data-count="{num}" data-suffix="{esc(suffix)}">{esc(display)}</strong>'
-    val = item.get('value', '')
-    return f'<strong>{esc(val)}</strong>'
+        suf_zh, suf_en = bi_pair(item.get('suffix') or '')
+        if suf_zh == suf_en:
+            display = f'{num:,}{suf_zh}'
+            return f'<{tag}{cls_attr} data-count="{num}" data-suffix="{esc(suf_zh)}">{esc(display)}</{tag}>'
+        cls_zh = f'{cls} lang-zh'.strip()
+        cls_en = f'{cls} lang-en'.strip()
+        disp_zh = f'{num:,}{suf_zh}'
+        disp_en = f'{num:,}{suf_en}'
+        return (
+            f'<{tag} class="{esc(cls_zh)}" data-count="{num}" data-suffix="{esc(suf_zh)}">{esc(disp_zh)}</{tag}>'
+            f'<{tag} class="{esc(cls_en)}" data-count="{num}" data-suffix="{esc(suf_en)}">{esc(disp_en)}</{tag}>'
+        )
+    val_zh, val_en = bi_pair(item.get('value', ''))
+    if val_zh == val_en:
+        return f'<{tag}{cls_attr}>{esc(val_zh)}</{tag}>'
+    return (
+        f'<{tag}{cls_attr}>'
+        f'<span class="lang-zh">{esc(val_zh)}</span>'
+        f'<span class="lang-en">{esc(val_en)}</span>'
+        f'</{tag}>'
+    )
 
 
 def render_html(data: Dict[str, Any], theme: str, inline_css: Optional[str] = None, inline_js: Optional[str] = None) -> str:
@@ -1601,15 +1629,7 @@ def render_html(data: Dict[str, Any], theme: str, inline_css: Optional[str] = No
 
     hero_stats_html = []
     for st in hero.get('stats') or []:
-        if 'count' in st and st['count'] is not None:
-            try:
-                num = int(float(st['count']))
-            except (TypeError, ValueError):
-                num = 0
-            suffix = str(st.get('suffix') or '')
-            num_html = f'<span class="stat-num" data-count="{num}" data-suffix="{esc(suffix)}">{esc(f"{num:,}{suffix}")}</span>'
-        else:
-            num_html = f'<span class="stat-num">{esc(st.get("value", ""))}</span>'
+        num_html = render_metric_value(st, tag='span', cls='stat-num')
         hero_stats_html.append(f'<div>{num_html}<span class="stat-label">{render_bi(st.get("label"))}</span></div>')
 
     portrait_url = sanitize_url(hero.get('portrait', ''))

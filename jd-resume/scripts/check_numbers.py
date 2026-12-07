@@ -41,8 +41,11 @@ HARD_BAN = re.compile(
 )
 # 软提示（需人工确认 → CHECK）
 SOFT_CAUTION = re.compile(
-    r'待核|待确认|需核验|需确认|待补|未证实|尚未找到|暂未找到|口径待|（C）|\(C\)|\bC｜|自报'
+    r'待核|待确认|待本人确认|需核验|需确认|待补|未证实|尚未找到|暂未找到|口径待|口径冲突|（C）|\(C\)|\bC｜|自报'
 )
+
+# 英语/专业等级考试代码（避免 CET-6 / TEM-8 中的级别数字被当成业务指标）
+EXAM_LEVEL = re.compile(r'\b(?:CET|TEM)[-\s]?(?:4|6|8)(?:/[468])?\b', re.I)
 
 # 日期、年份、财年、时间戳（不作为指标核对）
 DATE = re.compile(
@@ -85,7 +88,7 @@ NUM_TOKEN = re.compile(
     r'(?<![A-Za-z\d.])'
     r'(\d+(?:,\d{3})*(?:\.\d+)?)'
     r'(\+)?'
-    r'\s*(?:(%|％|亿元|亿美元|亿|万元|万人次|万人|万|千|倍|bn|mn|m|k)(?![A-Za-z]))?'
+    r'(?:\s*(%|％|亿元|亿美元|亿|万元|万人次|万人|万|千|倍|bn|mn|m|k|w)(?![A-Za-z])(\+)?)?'
     r'(?![A-Za-z\d]|\.\d)',
     re.I,
 )
@@ -101,6 +104,7 @@ STOP_BIGRAMS = {
     '使用', '应用', '包括', '提供', '形成', '输出', '累计', '共计', '合计', '平均',
     '一个', '多个', '不同', '关键', '重要', '有效', '持续', '全面', '深度', '基础',
     '模型', '指标', '平台', '方案', '机制', '策略', '研究', '报告', '材料', '文件',
+    '后台', '账号', '直播',
 }
 
 
@@ -135,7 +139,7 @@ def normalize_unit(raw_unit: Optional[str]) -> str:
         return '%'
     if u.startswith('亿'):
         return '亿'
-    if u.startswith('万'):
+    if u.startswith('万') or u == 'w':
         return '万'
     if u == '千':
         return '千'
@@ -247,6 +251,7 @@ def extract_occurrences(text: str) -> List[ResumeOcc]:
 
         clean = DATE.sub(lambda m: ' ' * len(m.group(0)), line)
         clean = ZERO_TO_ONE.sub(lambda m: ' ' * len(m.group(0)), clean)
+        clean = EXAM_LEVEL.sub(lambda m: ' ' * len(m.group(0)), clean)
 
         line_hits: List[Tuple[int, int, str, str, str, str]] = []
         occupied: List[Tuple[int, int]] = []
@@ -255,6 +260,7 @@ def extract_occurrences(text: str) -> List[ResumeOcc]:
             core = m.group(1).replace(',', '')
             plus = m.group(2) or ''
             raw_unit = m.group(3) or ''
+            post_plus = m.group(4) or ''
             unit = normalize_unit(raw_unit)
             if not core or core in IGNORE_EXACT:
                 continue
@@ -264,7 +270,7 @@ def extract_occurrences(text: str) -> List[ResumeOcc]:
                 continue
             if m.start() == 0 and line[m.end():m.end() + 1] in {'.', '、'}:
                 continue
-            display = f'{core}{plus}{raw_unit}'
+            display = f'{core}{plus}{raw_unit}{post_plus}'
             line_hits.append((m.start(), m.end(), display, core, unit, ''))
             occupied.append((m.start(), m.end()))
 
@@ -378,7 +384,7 @@ def unit_matches_in_line(occ: ResumeOcc, line: str, pat: re.Pattern) -> Tuple[bo
             return True, True
         if m.group(0).endswith('倍') and occ.unit == '倍':
             return True, True
-        um = re.match(r'^\+?\s*(%|％|亿元|亿美元|亿|万元|万人次|万人|万|千|倍|bn|mn|m|k)(?![A-Za-z])', tail, re.I)
+        um = re.match(r'^\+?\s*(%|％|亿元|亿美元|亿|万元|万人次|万人|万|千|倍|bn|mn|m|k|w)(?![A-Za-z])', tail, re.I)
         lib_unit = normalize_unit(um.group(1)) if um else ''
         if lib_unit == occ.unit:
             return True, True
@@ -442,6 +448,9 @@ def section_has_caution(ll: LibLine, pat: re.Pattern,
                         sections: Dict[Tuple[str, int], List[LibLine]]) -> Optional[Tuple[int, str]]:
     if SOFT_CAUTION.search(ll.text) and '✅' not in ll.text:
         return ll.line_no, SOFT_CAUTION.search(ll.text).group(0)
+    hm = SOFT_CAUTION.search(ll.section_heading)
+    if hm and '✅' not in ll.section_heading and '✅' not in ll.text:
+        return sections[ll.section_id][0].line_no, hm.group(0)
     for other in sections[ll.section_id]:
         if other.line_no == ll.line_no or '✅' in other.text:
             continue

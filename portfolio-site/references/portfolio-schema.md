@@ -175,3 +175,4 @@
 - `projects.ai_assistant.iframe_url`：填入 Dify / Coze / 自定义 Web Chat 的 `https://` 嵌入地址后，页面会渲染按需点击加载按钮（`data-demo-launch`）；留空则渲染说明卡片与示例提问，不产生无效空白 iframe。
 - `gallery`：可选作品图集数组（`[{"src": "...", "alt": {...}, "caption": {...}, "number": "01"}]`），非空时自动渲染图集网格与支持 `Esc` 关闭的无障碍 Lightbox。
 - `contact.links`：默认仅放邮箱、主页、GitHub/LinkedIn 等公开渠道；请勿在公开网站放入未脱敏的个人手机号。
+- `hero.stats` / `experience.items[].impact` / `projects.items[].metrics` 中的 `value` 与 `suffix` 均支持纯字符串或双语对象（例如 `"value": {"zh": "20W+", "en": "200K+"}` 或 `"suffix": {"zh": "W+", "en": "0K+"}`），同时完全向后兼容纯字符串写法。

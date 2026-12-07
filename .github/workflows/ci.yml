@@ -169,3 +169,112 @@ jobs:
           python3 jd-resume/scripts/render_resume.py examples/sample-resume.json \
             -o /tmp/ci-resume.docx --no-photo --no-pdf
           python3 jd-resume/scripts/check_numbers.py /tmp/ci-resume.docx examples/sample-library
+
+      - name: Regression tests for P0/P1 parsing, redaction, and audit fixes
+        run: |
+          # 1. check_numbers.py: W/w unit normalization & interception + CET-6 skip + 待核 section CHECK
+          python3 - <<'PY'
+          from pathlib import Path
+          Path('/tmp/ci_reg_draft.md').write_text(
+              '## 一、简历正文\n'
+              '**星云咖啡（连锁消费品牌）｜运营数字化实习生｜上海｜2025/06 - 2025/09**\n'
+              '- **试点门店经营分析**：复盘试点门店月营业额 42w+ 的经营结构。\n'
+              '- **语言能力**：英语六级 CET-6 590。\n',
+              encoding='utf-8',
+          )
+          caution_lib = Path('/tmp/ci_caution_lib')
+          caution_lib.mkdir(parents=True, exist_ok=True)
+          (caution_lib / 'card.md').write_text(
+              '# 开源项目\n## 待核\n- 累计服务 888 名用户（待本人确认）\n',
+              encoding='utf-8',
+          )
+          Path('/tmp/ci_caution_draft.md').write_text(
+              '## 一、简历正文\n- 开源项目累计服务 888 名用户。\n',
+              encoding='utf-8',
+          )
+          PY
+          set +e
+          OUT_W=$(python3 jd-resume/scripts/check_numbers.py /tmp/ci_reg_draft.md examples/sample-library)
+          RC_W=$?
+          OUT_C=$(python3 jd-resume/scripts/check_numbers.py /tmp/ci_caution_draft.md /tmp/ci_caution_lib --strict)
+          RC_C=$?
+          set -e
+          echo "$OUT_W"
+          echo "$OUT_C"
+          test "$RC_W" -ne 0
+          echo "$OUT_W" | grep -q "WARN | 42w+"
+          echo "$OUT_W" | grep -q "1 WARN，0 MISSING"
+          if echo "$OUT_W" | grep -q "| 6 |"; then
+            echo "CET-6 falsely extracted 6!" >&2
+            exit 1
+          fi
+          test "$RC_C" -ne 0
+          echo "$OUT_C" | grep -q "CHECK | 888"
+
+          # 2. export_public_kb.py: interview 🔴 trailing paren drop + public (C｜待核) drop + 2-space indent
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          kb_lib = Path('/tmp/ci_reg_kb_lib')
+          kb_lib.mkdir(parents=True, exist_ok=True)
+          (kb_lib / '公开导出配置.json').write_text(json.dumps({
+              'public_default': 'restricted',
+              'public': {'open': ['open_card.md'], 'restricted': [], 'exclude': []},
+              'redact_terms': [],
+              'drop_patterns': [],
+          }, ensure_ascii=False), encoding='utf-8')
+          (kb_lib / 'open_card.md').write_text(
+              '# 开源项目（🟢）\n\n'
+              '## 项目产出（🟢）\n'
+              '- 公开主条目（S1；A；🟢）\n'
+              '  - 嵌套二级列表项（S1；A；🟢）\n'
+              '- 涉密内容不应进面试包。（S2；B；🔴 仅内部）\n'
+              '- 存在口径争议的数据 77%（C｜待核）\n'
+              '- 两版文档存在冲突的描述 66%\n\n'
+              '## 面试讲法\n'
+              '- 仅内部准备话术，不应进公开或面试元小节。\n',
+              encoding='utf-8',
+          )
+          PY
+          python3 experience-library/scripts/export_public_kb.py /tmp/ci_reg_kb_lib -o /tmp/ci_reg_interview.md --mode interview
+          python3 experience-library/scripts/export_public_kb.py /tmp/ci_reg_kb_lib -o /tmp/ci_reg_public.md --mode public
+          python3 - <<'PY'
+          from pathlib import Path
+          iv = Path('/tmp/ci_reg_interview.md').read_text(encoding='utf-8')
+          pub = Path('/tmp/ci_reg_public.md').read_text(encoding='utf-8')
+          assert '涉密内容不应进面试包' not in iv, 'Trailing 🔴 paren leaked in interview mode'
+          assert '公开主条目' in iv and '嵌套二级列表项' in iv
+          assert '77%' not in pub and '66%' not in pub, 'Conflict/pending line leaked in public mode'
+          assert '仅内部准备话术' not in pub, '面试讲法 meta section leaked in public mode'
+          assert '\n  - 嵌套二级列表项' in pub, '2-space nested list indentation lost in public mode'
+          print('export_public_kb regression assertions passed.')
+          PY
+
+          # 3. render_portfolio.py: 42W+ blocked by BANNED_NUMBER + bilingual value renders .lang-zh/.lang-en
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          base = json.loads(Path('examples/sample-portfolio.json').read_text(encoding='utf-8'))
+          bad = json.loads(json.dumps(base))
+          bad['hero']['stats'][0] = {'value': '42W+', 'label': {'zh': '试点门店营收', 'en': 'Pilot Revenue'}}
+          Path('/tmp/ci_reg_bad_w.json').write_text(json.dumps(bad, ensure_ascii=False), encoding='utf-8')
+
+          bi = json.loads(json.dumps(base))
+          bi['hero']['stats'][0] = {'value': {'zh': '45位', 'en': '45'}, 'label': {'zh': 'ShiftPilot 首月种子用户', 'en': 'ShiftPilot First-Month Seed Users'}}
+          Path('/tmp/ci_reg_bi_val.json').write_text(json.dumps(bi, ensure_ascii=False), encoding='utf-8')
+          PY
+          set +e
+          OUT_PORT_BAD=$(python3 portfolio-site/scripts/render_portfolio.py /tmp/ci_reg_bad_w.json -o /tmp/ci-reg-bad-w --audit-library examples/sample-library 2>&1)
+          RC_PORT_BAD=$?
+          set -e
+          echo "$OUT_PORT_BAD"
+          test "$RC_PORT_BAD" -ne 0
+          echo "$OUT_PORT_BAD" | grep -q "BANNED_NUMBER"
+
+          python3 portfolio-site/scripts/render_portfolio.py /tmp/ci_reg_bi_val.json -o /tmp/ci-reg-bi-val --audit-library examples/sample-library
+          python3 - <<'PY'
+          from pathlib import Path
+          html = Path('/tmp/ci-reg-bi-val/index.html').read_text(encoding='utf-8')
+          assert '<span class="lang-zh">45位</span><span class="lang-en">45</span>' in html, 'Missing bilingual stat value rendering'
+          print('render_portfolio regression assertions passed.')
+          PY

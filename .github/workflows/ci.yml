@@ -279,6 +279,31 @@ jobs:
           print('render_portfolio regression assertions passed.')
           PY
 
+          # 4. render_portfolio.py: company & university logo rendering + javascript: URL rejection
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          logo_data = json.loads(Path('examples/sample-portfolio.json').read_text(encoding='utf-8'))
+          logo_data['about']['education'][0]['logo'] = 'images/logos/sample-univ.svg'
+          logo_data['about']['education'][0]['logo_bg'] = '#f8fafc'
+          logo_data['experience']['items'][0]['logo'] = 'https://example.com/nebula.svg'
+          logo_data['experience']['items'][0]['logo_bg'] = '#fff7ed'
+          logo_data['experience']['items'][1]['logo'] = 'javascript:alert(1)'
+          Path('/tmp/ci_reg_logo.json').write_text(json.dumps(logo_data, ensure_ascii=False), encoding='utf-8')
+          PY
+          python3 portfolio-site/scripts/render_portfolio.py /tmp/ci_reg_logo.json -o /tmp/ci-reg-logo --audit-library examples/sample-library
+          python3 - <<'PY'
+          from pathlib import Path
+          html = Path('/tmp/ci-reg-logo/index.html').read_text(encoding='utf-8')
+          css = Path('/tmp/ci-reg-logo/styles.css').read_text(encoding='utf-8')
+          assert '<div class="edu-brand" style="background:#f8fafc"><img src="images/logos/sample-univ.svg"' in html, 'Missing .edu-brand logo <img>'
+          assert '<div class="exp-brand exp-brand-logo" style="background:#fff7ed"><img src="https://example.com/nebula.svg"' in html, 'Missing .exp-brand-logo <img>'
+          assert 'javascript:alert(1)' not in html, 'Dangerous javascript: logo URL was not rejected'
+          assert html.count('exp-brand-logo') == 1, 'Rejected logo should fall back to org_short monogram'
+          assert '[data-stamp-clear][hidden]' in css, 'Missing stamp clear hidden CSS fix'
+          print('render_portfolio logo assertions passed.')
+          PY
+
       - name: Test 5 portfolio themes, 5 interactive effects, and --audit-only
         run: |
           for theme in editorial-warm editorial-sage studio-noir swiss-bento playful-zine; do

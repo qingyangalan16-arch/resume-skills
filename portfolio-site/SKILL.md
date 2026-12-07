@@ -22,6 +22,7 @@ description: 把旧简历（PDF/Word/纯文本）、作品链接与口述，或�
    - *自定义方向*：若用户想要赛博霓虹、建筑蓝图、复古终端或指定参考站，记录其色调、字体与版式偏好，准备走「Agent 手工定制 + `--audit-only` 审计」路线。
 2. **照片与内容板块（Assets & Modules）**：
    - 询问用户手头有哪些视觉素材可放入网站：个人肖像（`portrait`）、摄影/海报/项目截图（`gallery`）、机构或个人 Logo，或走纯排版无图路线（几何简标 `monogram`）。
+   - **公司 / 高校 Logo 自动搜集指引**：若用户未自带公司/高校 Logo，确认是否由 Agent 自动搜集官方素材——可从企业官网、高校视觉识别/校徽页或 Simple Icons 抓取官方 SVG/PNG Logo 或高清 Favicon，优先下载保存到本地 `images/logos/`（并附带 `images/logos/SOURCES.md` 来源说明），避免依赖脆弱的外部热链；若某机构暂无法确认或获取官方徽标，则留空 `logo`，自动优雅回退为 `org_short` 文字徽标。
    - 确认语言形态：中英双语切换（推荐，默认中文或英文）还是纯单语展示。
    - 确认开启哪些内容板块：关于与教育（About/Edu）、经历时间轴（Timeline）、核心能力矩阵（Skills）、代表作品（Projects）、按需加载 AI 问答（`iframe_url`）、作品画廊（Gallery）及可选个人兴趣/阅读清单。
 3. **互动特效菜单（Signature Interactive Effects — 建议选 1–3 个，宁缺毋滥）**：
@@ -88,6 +89,10 @@ description: 把旧简历（PDF/Word/纯文本）、作品链接与口述，或�
 
 ### 2. 整理 `portfolio.json`
 对照 `references/portfolio-schema.md`，把已脱敏的公开事实、教育背景、项目链接、`theme`、`effects` 与 `effects_config` 写入 `portfolio.json`（中英双语字段使用 `{"zh": "...", "en": "..."}`）。不要把 `🔴` 内部业绩、未证实口径或个人手机号写入 JSON。
+
+**公司 / 高校 Logo 自动搜集指引**：
+- 若用户未提供公司或高校 Logo，可从机构官网、高校官方校徽/VI 页面或 Simple Icons 获取官方 SVG/PNG Logo（或高清 Favicon），统一保存至站点输出目录下的本地 `images/logos/`（写入相对路径如 `"images/logos/<slug>.svg"`），并在 `images/logos/SOURCES.md` 记录来源链接与归属说明，不要直接引用易失效或防盗链的第三方热链。
+- 透明底深色 Logo 默认使用 `logo_bg: "#ffffff"`（或按浅色/深色反白 Logo 设为对应十六进制品牌底色），确保在 `studio-noir`、`pull-lamp` 夜间模式与 `featured` 卡片中清晰可见；无法稳定获取官方 Logo 时，直接留空 `logo` 并保留 `org_short` 实现无破图优雅回退。
 
 ### 3. 运行安全审计门禁并渲染网站（或手工定制 + `--audit-only`）
 

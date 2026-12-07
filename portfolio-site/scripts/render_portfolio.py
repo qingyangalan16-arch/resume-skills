@@ -242,7 +242,7 @@ def collect_portfolio_texts(data: Dict[str, Any]) -> Tuple[List[Tuple[str, str]]
     hrefs: List[Tuple[str, str]] = []
     skip_keys = {
         'theme', 'default_lang', 'brand_color', 'featured', 'style', 'monogram',
-        'portrait', 'iframe_url', 'src', 'number', 'effects', 'lamp_default',
+        'portrait', 'logo', 'logo_bg', 'iframe_url', 'src', 'number', 'effects', 'lamp_default',
     }
 
     def walk(node: Any, path: str) -> None:
@@ -1122,6 +1122,35 @@ html[lang="zh-CN"] .about-note-card .note-quote em { font-style: normal; }
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
 }
+.edu-header-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+.edu-header-main {
+  flex: 1;
+  min-width: 0;
+}
+.edu-brand {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  padding: 5px;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.edu-brand img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
 .edu-top {
   display: flex;
   flex-wrap: wrap;
@@ -1130,9 +1159,11 @@ html[lang="zh-CN"] .about-note-card .note-quote em { font-style: normal; }
   align-items: baseline;
   margin-bottom: 8px;
 }
+.edu-header-row .edu-top { margin-bottom: 4px; }
 .edu-school { font-size: 18px; font-weight: 600; }
 .edu-period { font-size: 12px; color: var(--text-muted); }
 .edu-degree { font-size: 14px; color: var(--accent); font-weight: 500; margin-bottom: 10px; }
+.edu-header-row .edu-degree { margin-bottom: 0; }
 .edu-details { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--text-muted); }
 .edu-details li + li { margin-top: 6px; }
 
@@ -1202,6 +1233,19 @@ html[lang="zh-CN"] .about-note-card .note-quote em { font-style: normal; }
   font-size: 14px;
   text-align: center;
 }
+.exp-brand.exp-brand-logo {
+  border-radius: 10px;
+  padding: 7px;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid var(--line);
+}
+.exp-brand-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
 .exp-card.exp-featured {
   background: var(--dark-surface);
   border-color: var(--dark-surface);
@@ -1211,6 +1255,10 @@ html[lang="zh-CN"] .about-note-card .note-quote em { font-style: normal; }
   background: var(--accent);
   border-color: var(--accent);
   color: var(--btn-primary-text);
+}
+.exp-card.exp-featured .exp-brand.exp-brand-logo {
+  background: #ffffff;
+  border-color: color-mix(in srgb, var(--dark-text) 22%, transparent);
 }
 .exp-card.exp-featured .exp-meta,
 .exp-card.exp-featured .exp-summary,
@@ -1553,7 +1601,8 @@ body.theme-studio-noir .exp-card.exp-featured {
   background: linear-gradient(155deg, color-mix(in srgb, var(--bg-card) 92%, var(--accent)) 0%, var(--dark-surface) 100%);
   box-shadow: 0 22px 44px -26px color-mix(in srgb, var(--accent) 32%, transparent);
 }
-body.theme-studio-noir .exp-brand { border-radius: 2px; }
+body.theme-studio-noir .exp-brand,
+body.theme-studio-noir .edu-brand { border-radius: 2px; }
 body.theme-studio-noir .project-card { border-top: 1px solid var(--accent); }
 
 /* 4. Swiss Bento: clean grotesque sans, geometric Bento panels */
@@ -1654,6 +1703,10 @@ body.theme-playful-zine .ai-project {
 body.theme-playful-zine .exp-card.exp-featured {
   border-color: var(--zine-ink);
   box-shadow: 6px 6px 0 var(--accent);
+}
+body.theme-playful-zine .exp-brand-logo,
+body.theme-playful-zine .edu-brand {
+  border: 1.5px solid var(--zine-ink);
 }
 body.theme-playful-zine .tag-pill,
 body.theme-playful-zine .exp-pill,
@@ -1863,6 +1916,7 @@ html[data-lamp="dark"] .lamp-glow { opacity: 1; }
   color: #ffffff;
 }
 .stamp-clear-btn:hover { background: var(--bg-card); }
+[data-stamp-clear][hidden] { display: none !important; }
 body.is-stamp-mode { cursor: crosshair; }
 .ink-stamp {
   position: absolute;
@@ -2023,7 +2077,15 @@ body.effect-polaroid-gallery .curated-gallery .gallery-item figcaption {
     padding: 12px 14px;
     break-inside: avoid;
   }
-  .exp-card.exp-featured .exp-brand { background: #eee !important; color: #000 !important; }
+  .exp-card.exp-featured .exp-brand:not(.exp-brand-logo) { background: #eee !important; color: #000 !important; }
+  .exp-brand.exp-brand-logo,
+  .edu-brand {
+    background: #fff !important;
+    border: 1px solid #ccc !important;
+    box-shadow: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
   .exp-card.exp-featured .exp-meta,
   .exp-card.exp-featured .exp-summary,
   .exp-card.exp-featured .impact-strip span,
@@ -2550,11 +2612,28 @@ def render_html(
     for ed in about.get('education') or []:
         det_items = ''.join(f'<li>{render_bi(d)}</li>' for d in (ed.get('details') or []))
         det_ul = f'<ul class="edu-details">{det_items}</ul>' if det_items else ''
-        edu_cards.append(
-            f'<article class="edu-card">'
+        edu_top_html = (
             f'<div class="edu-top"><span class="edu-school">{render_bi(ed.get("school"))}</span>'
             f'<span class="edu-period">{esc(ed.get("period", ""))}</span></div>'
-            f'<div class="edu-degree">{render_bi(ed.get("degree"))}</div>'
+        )
+        edu_deg_html = f'<div class="edu-degree">{render_bi(ed.get("degree"))}</div>'
+        edu_logo_url = sanitize_url(ed.get('logo', ''))
+        if edu_logo_url and not edu_logo_url.startswith(('mailto:', '#')):
+            edu_logo_bg = safe_color(ed.get('logo_bg'), '#ffffff')
+            school_alt, _ = bi_pair(ed.get('school') or 'University')
+            edu_header_html = (
+                f'<div class="edu-header-row">'
+                f'<div class="edu-brand" style="background:{esc(edu_logo_bg)}">'
+                f'<img src="{esc(edu_logo_url)}" alt="{esc(school_alt)}" loading="lazy">'
+                f'</div>'
+                f'<div class="edu-header-main">{edu_top_html}{edu_deg_html}</div>'
+                f'</div>'
+            )
+        else:
+            edu_header_html = f'{edu_top_html}{edu_deg_html}'
+        edu_cards.append(
+            f'<article class="edu-card">'
+            f'{edu_header_html}'
             f'{det_ul}'
             f'</article>'
         )
@@ -2585,9 +2664,21 @@ def render_html(
         tags_row = f'<div class="tags-row">{tags_html}</div>' if tags_html else ''
         summary_html = f'<p class="exp-summary">{render_bi(item.get("summary"))}</p>' if item.get('summary') else ''
 
+        logo_url = sanitize_url(item.get('logo', ''))
+        if logo_url and not logo_url.startswith(('mailto:', '#')):
+            logo_bg = safe_color(item.get('logo_bg'), '#ffffff')
+            org_alt, _ = bi_pair(item.get('org') or item.get('org_short') or 'Organization')
+            exp_brand_html = (
+                f'<div class="exp-brand exp-brand-logo" style="background:{esc(logo_bg)}">'
+                f'<img src="{esc(logo_url)}" alt="{esc(org_alt)}" loading="lazy">'
+                f'</div>'
+            )
+        else:
+            exp_brand_html = f'<div class="exp-brand" aria-hidden="true">{render_bi(item.get("org_short") or "EXP")}</div>'
+
         exp_cards.append(
             f'<article class="exp-card{featured_cls}" style="--timeline-color:{esc(b_color)}">'
-            f'<div class="exp-brand" aria-hidden="true">{render_bi(item.get("org_short") or "EXP")}</div>'
+            f'{exp_brand_html}'
             f'<div class="exp-body">'
             f'<div class="exp-top"><div>'
             f'<h3 class="exp-company">{render_bi(item.get("org"))}</h3>'

@@ -69,6 +69,8 @@
     "education": [
       {
         "school": { "zh": "某理工大学", "en": "Sample University of Technology" },
+        "logo": "",
+        "logo_bg": "#ffffff",
         "degree": { "zh": "软件工程 · 本科", "en": "B.Eng. in Software Engineering" },
         "period": "2022/09 — 2026/06",
         "details": [
@@ -86,6 +88,8 @@
       {
         "org": { "zh": "星云咖啡", "en": "Nebula Coffee" },
         "org_short": { "zh": "星云", "en": "NC" },
+        "logo": "",
+        "logo_bg": "#ffffff",
         "brand_color": "#b7432b",
         "featured": true,
         "role": { "zh": "运营数字化实习生", "en": "Operations Digitalization Intern" },
@@ -195,6 +199,10 @@
   - `stamp_text`：短签章文字（支持字符串或双语对象，如 `"HG · 2026"` 或 `"LIN MING"`）；省略时默认使用 `meta.monogram` 与品牌名组合。同样会经过公网隐私审计。
   - `lamp_default`：`"light"` 或 `"dark"`（`pull-lamp` 的初始昼夜状态；省略时 `studio-noir` 默认为 `"dark"`，其余 4 套主题默认为 `"light"`）。
 - `hero.portrait`：本地相对路径或 `https://` 图片地址；留空 `""` 时自动渲染纯排版几何简标卡片，不会出现破图。
+- `about.education[].logo`（可选）：高校校徽/Logo 的本地相对路径（推荐保存在 `images/logos/`）或 `https://` 图片地址（经 `sanitize_url` 校验，拒绝 `javascript:` 等危险协议）；配置后会在教育卡片头部渲染 `44px × 44px` 徽标，留空或省略时保持纯文字头部。
+- `about.education[].logo_bg`（可选）：高校 Logo 容器底色（合法 CSS 十六进制色值，默认 `"#ffffff"`），确保深色或透明底 Logo 在暗色主题、`data-lamp="dark"` 下清晰可读。
+- `experience.items[].logo`（可选）：公司/机构 Logo 的本地相对路径（推荐保存在 `images/logos/`）或 `https://` 图片地址（经 `sanitize_url` 校验）；配置且有效时渲染 `<img loading="lazy">` 徽标容器（`.exp-brand-logo`），留空或无效时优雅回退为 `org_short` 简称圆标。
+- `experience.items[].logo_bg`（可选）：机构 Logo 容器底色（合法 CSS 十六进制色值，默认 `"#ffffff"`），兼容浅色、暗色模式、`featured` 反白卡与打印样式。
 - `experience.items[].brand_color`：每段经历时间轴节点与悬浮高亮的主题色（合法 CSS 十六进制色值，如 `"#b7432b"`）。
 - `experience.items[].featured`：`true` 时该卡片以深色/重点聚光反白视觉突出展示；打印时自动恢复为白底黑字。
 - `projects.ai_assistant.iframe_url`：填入 Dify / Coze / 自定义 Web Chat 的 `https://` 嵌入地址后，页面会渲染按需点击加载按钮（`data-demo-launch`）；留空则渲染说明卡片与示例提问，不产生无效空白 iframe。

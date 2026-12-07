@@ -278,3 +278,32 @@ jobs:
           assert '<span class="lang-zh">45位</span><span class="lang-en">45</span>' in html, 'Missing bilingual stat value rendering'
           print('render_portfolio regression assertions passed.')
           PY
+
+      - name: Test 5 portfolio themes, 5 interactive effects, and --audit-only
+        run: |
+          for theme in editorial-warm editorial-sage studio-noir swiss-bento playful-zine; do
+            python3 portfolio-site/scripts/render_portfolio.py examples/sample-portfolio.json \
+              -o "/tmp/ci-theme-${theme}" --theme "${theme}"
+            test -f "/tmp/ci-theme-${theme}/index.html"
+          done
+
+          python3 portfolio-site/scripts/render_portfolio.py examples/sample-portfolio.json \
+            -o /tmp/ci-effects-site --theme studio-noir \
+            --effects pull-lamp,slot-machine,custom-cursor,stamp,polaroid-gallery
+          python3 - <<'PY'
+          from pathlib import Path
+          html = Path('/tmp/ci-effects-site/index.html').read_text(encoding='utf-8')
+          for hook in ('data-pull-lamp', 'data-slot-spin', 'custom-cursor', 'data-stamp-toggle', 'polaroid-gallery'):
+              assert hook in html, f'Missing effect hook {hook} in rendered HTML'
+          print('All 5 themes and 5 interactive effect hooks verified.')
+          PY
+
+          # --audit-only without -o: PASS on sample-portfolio.json, FAIL on leaky JSON
+          python3 portfolio-site/scripts/render_portfolio.py examples/sample-portfolio.json \
+            --audit-only --audit-library examples/sample-library
+          set +e
+          python3 portfolio-site/scripts/render_portfolio.py /tmp/ci-bad-portfolio.json \
+            --audit-only --audit-library examples/sample-library
+          RC_AUDIT_ONLY=$?
+          set -e
+          test "$RC_AUDIT_ONLY" -ne 0

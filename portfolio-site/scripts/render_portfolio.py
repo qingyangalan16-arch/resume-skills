@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""将结构化个人网站 JSON（portfolio.json）渲染为中英双语 Editorial 电子简历网站，
+"""将结构化个人网站 JSON（portfolio.json）渲染为个性化中英双语电子简历网站，
 默认执行基础公网安全审计（拦截 🔴/🚫、未授权手机号及 --redact 自定义敏感词），
-并支持叠加 --audit-library 对「经历素材库」执行全量隐私与禁用数字红线审计。
+并支持叠加 --audit-library 对「经历素材库」执行全量隐私与禁用数字红线审计，
+或通过 --audit-only 单独执行门禁校验以便手工定制网页。
 
 用法：
-    # 独立模式（零前置，默认自动跑基础公网安全审计；可用 --redact 追加敏感词）
-    python3 render_portfolio.py portfolio.json -o ./dist --redact 内部代号A
+    # 独立模式（指定主题与 1–3 个互动特效）
+    python3 render_portfolio.py portfolio.json -o ./dist --theme swiss-bento --effects pull-lamp,slot-machine
 
     # 联动素材库模式（叠加素材库 redact_terms / drop_patterns / 禁用数字审计）
     python3 render_portfolio.py portfolio.json -o ./dist --audit-library <素材库目录>
+
+    # 仅审计门禁模式（不生成 HTML/CSS/JS，退出码 0=PASS / 1=FAIL）
+    python3 render_portfolio.py portfolio.json --audit-only --audit-library <素材库目录>
 
     # 单文件自包含模式（CSS/JS 内联到单个 HTML）
     python3 render_portfolio.py portfolio.json -o ./dist/portfolio.html --single-file
@@ -20,7 +24,7 @@ import html
 import json
 import re
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -28,6 +32,9 @@ CONFIG_NAME = '公开导出配置.json'
 SKIP_DIRS = {'简历草稿', 'drafts', 'outputs', '模板', 'templates', '导出问答包', 'exports', '__pycache__'}
 DERIVED_INDEX_NAMES = {'README.md', '00_经历总览.md', '10_JD_适配索引.md', '11_来源索引.md'}
 DERIVED_PREFIXES = ('00b_',)
+
+VALID_THEMES = ('editorial-warm', 'editorial-sage', 'studio-noir', 'swiss-bento', 'playful-zine')
+VALID_EFFECTS = ('slot-machine', 'custom-cursor', 'pull-lamp', 'stamp', 'polaroid-gallery')
 
 # 审计正则（与 export_public_kb.py / check_numbers.py 保持同源红线）
 HARD_BAN = re.compile(
@@ -233,7 +240,10 @@ def collect_portfolio_texts(data: Dict[str, Any]) -> Tuple[List[Tuple[str, str]]
     """返回 (visible_texts, hrefs) 以便逐项做隐私与数字审计。"""
     texts: List[Tuple[str, str]] = []
     hrefs: List[Tuple[str, str]] = []
-    skip_keys = {'theme', 'default_lang', 'brand_color', 'featured', 'style', 'monogram', 'portrait', 'iframe_url', 'src', 'number'}
+    skip_keys = {
+        'theme', 'default_lang', 'brand_color', 'featured', 'style', 'monogram',
+        'portrait', 'iframe_url', 'src', 'number', 'effects', 'lamp_default',
+    }
 
     def walk(node: Any, path: str) -> None:
         if isinstance(node, dict):
@@ -342,6 +352,37 @@ def parse_redact_args(raw_redacts: Optional[List[str]]) -> List[str]:
                 seen.add(term)
                 terms.append(term)
     return terms
+
+
+def resolve_effects(data: Dict[str, Any], cli_effects: Optional[List[str]]) -> List[str]:
+    """解析并校验互动特效列表（--effects 优先于 JSON 的 effects）。"""
+    raw_items: List[str] = []
+    if cli_effects is not None:
+        for chunk in cli_effects:
+            for part in re.split(r'[,，]', chunk):
+                name = part.strip().lower()
+                if name and name != 'none':
+                    raw_items.append(name)
+    else:
+        json_effects = data.get('effects') or []
+        if not isinstance(json_effects, list):
+            print('JSON 字段 effects 必须为数组，例如 ["pull-lamp", "slot-machine"]', file=sys.stderr)
+            sys.exit(2)
+        for item in json_effects:
+            name = str(item).strip().lower()
+            if name and name != 'none':
+                raw_items.append(name)
+
+    effects: List[str] = []
+    seen: Set[str] = set()
+    for name in raw_items:
+        if name not in VALID_EFFECTS:
+            print(f'不支持的互动特效 {name}，可选：{", ".join(VALID_EFFECTS)}', file=sys.stderr)
+            sys.exit(2)
+        if name not in seen:
+            seen.add(name)
+            effects.append(name)
+    return effects
 
 
 def audit_portfolio(
@@ -488,6 +529,7 @@ def build_css(theme: str) -> str:
   --text-muted: #62665e;
   --accent: #526546;
   --accent-hover: #3d4e36;
+  --btn-primary-text: #ffffff;
   --line: #e1e4db;
   --line-strong: #c7cdc0;
   --dark-surface: #29362a;
@@ -498,9 +540,106 @@ def build_css(theme: str) -> str:
   --ribbon-text: #edf0e7;
   --footer-bg: #29362a;
   --footer-text: #d8ded0;
-  --radius-card: 10px;
-  --radius-btn: 7px;
+  --radius-card: 12px;
+  --radius-btn: 8px;
+  --frame-radius: 36px;
+  --frame-inner-radius: 26px;
+  --zine-ink: #242624;
   --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-sans: Inter, 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+}"""
+    elif theme == 'studio-noir':
+        vars_block = """
+:root {
+  color-scheme: dark;
+  --bg: #0e0f12;
+  --bg-elevated: #17191f;
+  --bg-card: #1d2028;
+  --bg-accent-soft: #2a241b;
+  --text: #f3efe6;
+  --text-muted: #a29d93;
+  --accent: #e2a857;
+  --accent-hover: #f0bc74;
+  --btn-primary-text: #0e0f12;
+  --line: #2a2d36;
+  --line-strong: #414552;
+  --dark-surface: #1b1e26;
+  --dark-text: #f3efe6;
+  --dark-muted: #b8b2a6;
+  --dark-accent: #e2a857;
+  --ribbon-bg: #15171c;
+  --ribbon-text: #e2a857;
+  --footer-bg: #07080a;
+  --footer-text: #9c968b;
+  --radius-card: 2px;
+  --radius-btn: 2px;
+  --frame-radius: 2px;
+  --frame-inner-radius: 1px;
+  --zine-ink: #f3efe6;
+  --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-sans: Inter, 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+}"""
+    elif theme == 'swiss-bento':
+        vars_block = """
+:root {
+  color-scheme: light;
+  --bg: #f4f5f7;
+  --bg-elevated: #ffffff;
+  --bg-card: #e9ecf1;
+  --bg-accent-soft: #dbeafe;
+  --text: #111318;
+  --text-muted: #525866;
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --btn-primary-text: #ffffff;
+  --line: #dde1e8;
+  --line-strong: #c2c8d4;
+  --dark-surface: #111318;
+  --dark-text: #ffffff;
+  --dark-muted: #b7becb;
+  --dark-accent: #93c5fd;
+  --ribbon-bg: #111318;
+  --ribbon-text: #f4f5f7;
+  --footer-bg: #111318;
+  --footer-text: #cbd2df;
+  --radius-card: 16px;
+  --radius-btn: 10px;
+  --frame-radius: 16px;
+  --frame-inner-radius: 10px;
+  --zine-ink: #111318;
+  --font-display: 'Space Grotesk', 'Helvetica Neue', Inter, 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: Inter, 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+}"""
+    elif theme == 'playful-zine':
+        vars_block = """
+:root {
+  color-scheme: light;
+  --bg: #fffaf0;
+  --bg-elevated: #ffffff;
+  --bg-card: #fef3c7;
+  --bg-accent-soft: #facc15;
+  --text: #1c1917;
+  --text-muted: #57534e;
+  --accent: #ff4d4f;
+  --accent-hover: #e11d48;
+  --accent-secondary: #2563eb;
+  --btn-primary-text: #ffffff;
+  --line: #1c1917;
+  --line-strong: #1c1917;
+  --dark-surface: #1c1917;
+  --dark-text: #fffaf0;
+  --dark-muted: #d6d3d1;
+  --dark-accent: #facc15;
+  --ribbon-bg: #2563eb;
+  --ribbon-text: #ffffff;
+  --footer-bg: #1c1917;
+  --footer-text: #fef3c7;
+  --radius-card: 10px;
+  --radius-btn: 8px;
+  --frame-radius: 12px;
+  --frame-inner-radius: 6px;
+  --zine-ink: #1c1917;
+  --font-display: 'Space Grotesk', 'Cormorant Garamond', Inter, 'Noto Sans SC', sans-serif;
   --font-sans: Inter, 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
 }"""
     else:
@@ -515,6 +654,7 @@ def build_css(theme: str) -> str:
   --text-muted: #716771;
   --accent: #b7432b;
   --accent-hover: #8e3023;
+  --btn-primary-text: #ffffff;
   --line: #d9d0c8;
   --line-strong: #b9aaa5;
   --dark-surface: #29202d;
@@ -527,21 +667,74 @@ def build_css(theme: str) -> str:
   --footer-text: #d7c9d7;
   --radius-card: 4px;
   --radius-btn: 2px;
+  --frame-radius: 140px 140px 8px 8px;
+  --frame-inner-radius: 130px 130px 4px 4px;
+  --zine-ink: #29202d;
   --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
   --font-sans: Inter, 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
 }"""
 
     return vars_block.strip() + """
 
+/* Pull-Lamp Night / Daylight Modes */
+html:not([data-theme="studio-noir"])[data-lamp="dark"] {
+  color-scheme: dark;
+  --bg: #131215;
+  --bg-elevated: #1b1a1f;
+  --bg-card: #24222a;
+  --bg-accent-soft: #31291e;
+  --text: #f3eee5;
+  --text-muted: #aea69b;
+  --accent: #e5a358;
+  --accent-hover: #f3b874;
+  --btn-primary-text: #131215;
+  --line: #2d2b35;
+  --line-strong: #474352;
+  --dark-surface: #25222c;
+  --dark-text: #f5efe6;
+  --dark-muted: #c7bdb2;
+  --dark-accent: #f3b874;
+  --ribbon-bg: #1c1a21;
+  --ribbon-text: #f3b874;
+  --footer-bg: #0b0a0d;
+  --footer-text: #a59d93;
+  --zine-ink: #f3b874;
+}
+html[data-theme="studio-noir"][data-lamp="light"] {
+  color-scheme: light;
+  --bg: #f6f3ec;
+  --bg-elevated: #ffffff;
+  --bg-card: #ebe6dc;
+  --bg-accent-soft: #f2e2c4;
+  --text: #141519;
+  --text-muted: #5b5954;
+  --accent: #b8761c;
+  --accent-hover: #8f5910;
+  --btn-primary-text: #ffffff;
+  --line: #dcd6ca;
+  --line-strong: #bdb5a5;
+  --dark-surface: #15171c;
+  --dark-text: #f6f3ec;
+  --dark-muted: #c4beb2;
+  --dark-accent: #e2a857;
+  --ribbon-bg: #15171c;
+  --ribbon-text: #e2a857;
+  --footer-bg: #15171c;
+  --footer-text: #d6d0c4;
+  --zine-ink: #141519;
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
+  position: relative;
   margin: 0;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
   line-height: 1.75;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.35s ease, color 0.35s ease;
 }
 ::selection { background: var(--bg-accent-soft); color: var(--text); }
 a { color: inherit; }
@@ -562,34 +755,37 @@ html[lang="en"] .lang-zh { display: none !important; }
   border: 0;
 }
 
-/* Header & Navigation */
+/* Header & Navigation (Frosted Glass Backdrop) */
 .site-header {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 1000;
-  pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
 .header-inner {
   max-width: 1320px;
   margin: 0 auto;
-  padding: 18px 5%;
+  padding: 14px 5%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
 }
 .wordmark {
-  pointer-events: auto;
   text-decoration: none;
   font-family: var(--font-display);
   font-style: italic;
   font-weight: 600;
-  font-size: 30px;
+  font-size: 28px;
   line-height: 1;
   letter-spacing: -0.04em;
   color: var(--text);
+  white-space: nowrap;
 }
 .wordmark span {
   font-family: var(--font-sans);
@@ -602,13 +798,11 @@ html[lang="en"] .lang-zh { display: none !important; }
   vertical-align: middle;
 }
 #main-nav {
-  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 22px;
-  padding: 10px 20px;
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(8px);
+  padding: 8px 18px;
+  background: color-mix(in srgb, var(--bg-elevated) 86%, transparent);
   border: 1px solid var(--line);
   border-radius: var(--radius-btn);
 }
@@ -622,13 +816,12 @@ html[lang="en"] .lang-zh { display: none !important; }
 }
 #main-nav a:hover, #main-nav a.active { color: var(--accent); }
 .lang-switch {
-  pointer-events: auto;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 8px 14px;
-  background: var(--bg);
+  background: var(--bg-elevated);
   border: 1px solid var(--line);
   border-radius: var(--radius-btn);
   color: var(--text);
@@ -643,7 +836,7 @@ html[lang="en"] .lang-switch .opt-en { color: var(--accent); font-weight: 600; }
 
 /* Hero */
 .hero-section {
-  padding: 140px 5% 84px;
+  padding: 132px 5% 84px;
   border-bottom: 1px solid var(--line);
 }
 .hero-container {
@@ -682,14 +875,14 @@ html[lang="en"] .lang-switch .opt-en { color: var(--accent); font-weight: 600; }
 .hero-editorial-title {
   margin: 0 0 18px;
   font-family: var(--font-display);
-  font-size: clamp(46px, 6.2vw, 88px);
+  font-size: clamp(46px, 6.2vw, 86px);
   font-weight: 500;
   line-height: 0.98;
   letter-spacing: -0.04em;
 }
 html[lang="zh-CN"] .hero-editorial-title {
   font-family: var(--font-sans);
-  font-size: clamp(34px, 4.4vw, 58px);
+  font-size: clamp(34px, 4.4vw, 56px);
   line-height: 1.18;
   letter-spacing: -0.03em;
   font-weight: 600;
@@ -711,7 +904,7 @@ html[lang="zh-CN"] .hero-editorial-title em { font-style: normal; }
 .hero-role { font-size: 15px; color: var(--text-muted); }
 .hero-desc {
   max-width: 520px;
-  margin: 0 0 28px;
+  margin: 0 0 24px;
   font-size: 15px;
   line-height: 1.85;
   color: var(--text-muted);
@@ -720,7 +913,7 @@ html[lang="zh-CN"] .hero-editorial-title em { font-style: normal; }
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 34px;
+  margin-bottom: 32px;
 }
 .btn {
   display: inline-flex;
@@ -733,12 +926,12 @@ html[lang="zh-CN"] .hero-editorial-title em { font-style: normal; }
   border-radius: var(--radius-btn);
   border: 1px solid var(--line-strong);
   cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
 }
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--btn-primary-text);
 }
 .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .btn-secondary { background: transparent; color: var(--text); }
@@ -773,7 +966,7 @@ html[lang="zh-CN"] .hero-editorial-title em { font-style: normal; }
   position: relative;
   background: var(--bg-card);
   border: 1px solid var(--line);
-  border-radius: 140px 140px 8px 8px;
+  border-radius: var(--frame-radius);
   overflow: hidden;
   padding: 12px;
 }
@@ -782,7 +975,7 @@ html[lang="zh-CN"] .hero-editorial-title em { font-style: normal; }
   width: 100%;
   aspect-ratio: 3/4;
   object-fit: cover;
-  border-radius: 130px 130px 4px 4px;
+  border-radius: var(--frame-inner-radius);
 }
 .monogram-plate {
   aspect-ratio: 4/5;
@@ -792,7 +985,7 @@ html[lang="zh-CN"] .hero-editorial-title em { font-style: normal; }
   padding: 36px 32px;
   background: linear-gradient(155deg, var(--bg-elevated) 0%, var(--bg-card) 100%);
   border: 1px solid var(--line);
-  border-radius: 140px 140px 8px 8px;
+  border-radius: var(--frame-radius);
 }
 .monogram-kicker {
   font-size: 10px;
@@ -842,7 +1035,7 @@ html[lang="zh-CN"] .hero-editorial-title em { font-style: normal; }
   max-width: 1200px;
   margin: 0 auto;
   padding: 76px 5%;
-  scroll-margin-top: 72px;
+  scroll-margin-top: 76px;
 }
 .eyebrow {
   font-size: 10px;
@@ -1017,7 +1210,7 @@ html[lang="zh-CN"] .about-note-card .note-quote em { font-style: normal; }
 .exp-card.exp-featured .exp-brand {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--btn-primary-text);
 }
 .exp-card.exp-featured .exp-meta,
 .exp-card.exp-featured .exp-summary,
@@ -1281,7 +1474,15 @@ html[lang="zh-CN"] .skills-display em { font-style: normal; }
 .lightbox.is-open { display: flex; }
 .lightbox-inner { position: relative; max-width: 920px; max-height: 90vh; text-align: center; }
 .lightbox-inner img { max-width: 100%; max-height: 80vh; border-radius: 4px; }
-.lightbox-caption { margin-top: 10px; font-size: 13px; color: #eee; }
+.lightbox-caption {
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #eee;
+}
 .lightbox-close {
   position: absolute;
   top: -14px;
@@ -1342,9 +1543,402 @@ footer {
   gap: 12px;
 }
 
+/* ---------------------------------------------------------------- Theme Distinctiveness Overrides */
+
+/* 3. Studio Noir: dramatic gallery framing & spotlight card */
+body.theme-studio-noir .wordmark { font-style: normal; letter-spacing: 0.04em; text-transform: uppercase; font-size: 24px; }
+body.theme-studio-noir .monogram-plate { border-color: var(--line-strong); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); }
+body.theme-studio-noir .exp-card.exp-featured {
+  border-color: var(--accent);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--bg-card) 92%, var(--accent)) 0%, var(--dark-surface) 100%);
+  box-shadow: 0 22px 44px -26px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+body.theme-studio-noir .exp-brand { border-radius: 2px; }
+body.theme-studio-noir .project-card { border-top: 1px solid var(--accent); }
+
+/* 4. Swiss Bento: clean grotesque sans, geometric Bento panels */
+body.theme-swiss-bento .wordmark { font-style: normal; font-weight: 700; letter-spacing: -0.03em; }
+body.theme-swiss-bento .hero-editorial-title,
+body.theme-swiss-bento h2.section-title,
+body.theme-swiss-bento .skills-display,
+body.theme-swiss-bento .about-note-card .note-quote,
+body.theme-swiss-bento .monogram-glyph {
+  font-family: var(--font-display);
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+body.theme-swiss-bento .hero-editorial-title em,
+body.theme-swiss-bento h2.section-title em,
+body.theme-swiss-bento .skills-display em,
+body.theme-swiss-bento .about-note-card .note-quote em,
+body.theme-swiss-bento .ribbon-sep { font-style: normal; }
+body.theme-swiss-bento .hero-container { gap: 24px; align-items: stretch; }
+body.theme-swiss-bento .hero-text-side {
+  padding: 36px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+body.theme-swiss-bento .hero-visual {
+  padding: 20px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+body.theme-swiss-bento .about-note-card { box-shadow: none; background: var(--bg-elevated); }
+body.theme-swiss-bento .skills-grid {
+  border-top: 0;
+  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+body.theme-swiss-bento .skill-category,
+body.theme-swiss-bento .skill-category:not(:first-child) {
+  padding: 24px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+body.theme-swiss-bento .projects-grid { gap: 18px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+body.theme-swiss-bento .exp-brand { border-radius: 12px; }
+
+/* 5. Playful Zine: dot-grid paper, hard ink offset shadows & tilted stickers */
+body.theme-playful-zine {
+  background-image: radial-gradient(color-mix(in srgb, var(--zine-ink) 14%, transparent) 1.1px, transparent 1.1px);
+  background-size: 18px 18px;
+}
+body.theme-playful-zine #main-nav,
+body.theme-playful-zine .lang-switch {
+  border: 2px solid var(--zine-ink);
+  box-shadow: 3px 3px 0 var(--zine-ink);
+}
+body.theme-playful-zine .status-badge {
+  border: 2px solid var(--zine-ink);
+  box-shadow: 3px 3px 0 var(--zine-ink);
+  transform: rotate(-1.4deg);
+  font-weight: 600;
+}
+body.theme-playful-zine .hero-editorial-title,
+body.theme-playful-zine h2.section-title,
+body.theme-playful-zine .skills-display {
+  font-weight: 700;
+}
+body.theme-playful-zine .btn {
+  border: 2px solid var(--zine-ink);
+  box-shadow: 3px 3px 0 var(--zine-ink);
+  font-weight: 600;
+}
+body.theme-playful-zine .btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--zine-ink); }
+body.theme-playful-zine .btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--zine-ink); }
+body.theme-playful-zine .image-frame,
+body.theme-playful-zine .monogram-plate {
+  border: 2px solid var(--zine-ink);
+  box-shadow: 6px 6px 0 var(--zine-ink);
+  transform: rotate(1.2deg);
+}
+body.theme-playful-zine .about-note-card {
+  border: 2px solid var(--zine-ink);
+  box-shadow: 5px 5px 0 var(--zine-ink);
+  transform: rotate(-1deg);
+}
+body.theme-playful-zine .edu-card,
+body.theme-playful-zine .exp-card,
+body.theme-playful-zine .project-card,
+body.theme-playful-zine .ai-project {
+  border: 2px solid var(--zine-ink);
+  box-shadow: 5px 5px 0 var(--zine-ink);
+}
+body.theme-playful-zine .exp-card.exp-featured {
+  border-color: var(--zine-ink);
+  box-shadow: 6px 6px 0 var(--accent);
+}
+body.theme-playful-zine .tag-pill,
+body.theme-playful-zine .exp-pill,
+body.theme-playful-zine .ai-question-chip {
+  border: 1.5px solid var(--zine-ink);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-weight: 500;
+}
+body.theme-playful-zine .exp-card.exp-featured .tag-pill,
+body.theme-playful-zine .exp-card.exp-featured .exp-pill {
+  background: var(--dark-surface);
+  color: var(--dark-accent);
+  border-color: var(--dark-accent);
+}
+body.theme-playful-zine .availability-pill {
+  border: 2px solid var(--zine-ink);
+  box-shadow: 3px 3px 0 var(--zine-ink);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- Interactive Effects */
+
+/* Effect 1: Slot Machine Reel */
+.slot-widget {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 24px;
+  padding: 6px 8px 6px 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-btn);
+  max-width: 100%;
+}
+body.theme-playful-zine .slot-widget {
+  border: 2px solid var(--zine-ink);
+  box-shadow: 4px 4px 0 var(--zine-ink);
+}
+.slot-reel {
+  min-width: 180px;
+  max-width: 340px;
+  overflow: hidden;
+  padding: 2px 4px;
+}
+.slot-item {
+  display: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.4;
+}
+.slot-item.is-active {
+  display: block;
+  animation: slotTick 0.22s ease;
+}
+.slot-item.is-landed { color: var(--accent); }
+@keyframes slotTick {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.slot-spin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-btn);
+  background: var(--bg-accent-soft);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.2s ease;
+}
+.slot-spin-btn:hover { background: var(--accent); border-color: var(--accent); color: var(--btn-primary-text); }
+.slot-spin-btn:active { transform: scale(0.96); }
+
+/* Effect 2: Pull Lamp */
+.pull-lamp {
+  position: fixed;
+  top: 56px;
+  right: 5%;
+  z-index: 960;
+}
+.pull-lamp-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 6px 6px;
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.pull-lamp-btn:hover { transform: translateY(4px); }
+.pull-lamp-btn.is-pulling { transform: translateY(14px); }
+.lamp-cord {
+  width: 2px;
+  height: 28px;
+  background: var(--line-strong);
+}
+.lamp-shade {
+  display: inline-flex;
+  color: var(--text);
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.18));
+}
+.lamp-bulb { fill: var(--accent); transition: fill 0.3s ease; }
+html[data-lamp="dark"] .lamp-bulb { fill: #ffd670; }
+.lamp-label {
+  margin-top: 2px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.lamp-glow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  background: radial-gradient(circle at 88% 8%, rgba(255, 210, 122, 0.22) 0%, rgba(255, 190, 95, 0.07) 26%, transparent 56%);
+  transition: opacity 0.45s ease;
+}
+html[data-lamp="dark"] .lamp-glow { opacity: 1; }
+
+/* Effect 3: Custom Cursor */
+.custom-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 3000;
+  opacity: 0;
+  transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
+  transition: width 0.2s ease, height 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.custom-cursor .cursor-pill {
+  opacity: 0;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--btn-primary-text);
+  transition: opacity 0.15s ease;
+}
+.custom-cursor.is-visible { opacity: 1; }
+.custom-cursor.is-hover {
+  width: 44px;
+  height: 44px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.custom-cursor.is-view {
+  width: 60px;
+  height: 60px;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.custom-cursor.is-view .cursor-pill { opacity: 1; }
+@media (hover: none), (pointer: coarse) {
+  .custom-cursor { display: none !important; }
+}
+
+/* Effect 4: Interactive Stamp */
+.stamp-dock {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 1100;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.stamp-btn,
+.stamp-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.stamp-btn[aria-pressed="true"] {
+  background: #b7432b;
+  border-color: #b7432b;
+  color: #ffffff;
+}
+.stamp-clear-btn:hover { background: var(--bg-card); }
+body.is-stamp-mode { cursor: crosshair; }
+.ink-stamp {
+  position: absolute;
+  z-index: 950;
+  pointer-events: none;
+  padding: 6px 12px;
+  border: 2.5px solid #b7432b;
+  outline: 1px solid rgba(183, 67, 43, 0.45);
+  outline-offset: 2px;
+  border-radius: 4px;
+  color: #b7432b;
+  background: rgba(183, 67, 43, 0.06);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  user-select: none;
+  transform: translate(-50%, -50%) rotate(var(--stamp-rot, -6deg));
+  animation: stampPop 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes stampPop {
+  from { opacity: 0; transform: translate(-50%, -50%) rotate(var(--stamp-rot, -6deg)) scale(1.45); }
+  to { opacity: 0.92; transform: translate(-50%, -50%) rotate(var(--stamp-rot, -6deg)) scale(1); }
+}
+
+/* Effect 5: Polaroid / Film-Print Gallery */
+.curated-gallery.polaroid-gallery,
+body.effect-polaroid-gallery .curated-gallery {
+  gap: 28px 24px;
+  padding: 12px 4px;
+}
+.curated-gallery.polaroid-gallery .gallery-item,
+body.effect-polaroid-gallery .curated-gallery .gallery-item {
+  background: #ffffff;
+  color: #24211f;
+  padding: 12px 12px 32px;
+  border: 1px solid rgba(28, 25, 23, 0.14);
+  border-radius: 3px;
+  box-shadow: 0 12px 26px -12px rgba(0, 0, 0, 0.32);
+  transition: transform 0.28s ease, box-shadow 0.28s ease;
+}
+.curated-gallery.polaroid-gallery .gallery-item:nth-child(odd),
+body.effect-polaroid-gallery .curated-gallery .gallery-item:nth-child(odd) {
+  transform: rotate(-2deg);
+}
+.curated-gallery.polaroid-gallery .gallery-item:nth-child(even),
+body.effect-polaroid-gallery .curated-gallery .gallery-item:nth-child(even) {
+  transform: rotate(1.8deg);
+}
+.curated-gallery.polaroid-gallery .gallery-item:hover,
+body.effect-polaroid-gallery .curated-gallery .gallery-item:hover {
+  transform: translateY(-6px) rotate(0deg) scale(1.02);
+  box-shadow: 0 20px 36px -14px rgba(0, 0, 0, 0.4);
+  z-index: 2;
+}
+.curated-gallery.polaroid-gallery .gallery-item img,
+body.effect-polaroid-gallery .curated-gallery .gallery-item img {
+  border-radius: 1px;
+  border-color: rgba(28, 25, 23, 0.12);
+}
+.curated-gallery.polaroid-gallery .gallery-item:hover img,
+body.effect-polaroid-gallery .curated-gallery .gallery-item:hover img { transform: none; }
+.curated-gallery.polaroid-gallery .gallery-item figcaption,
+body.effect-polaroid-gallery .curated-gallery .gallery-item figcaption {
+  margin-top: 12px;
+  color: #3a3532;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 13.5px;
+}
+
 /* Mobile Responsive */
 @media (max-width: 768px) {
-  .header-inner { padding: 14px 5%; }
+  .header-inner { padding: 12px 5%; }
   #main-nav {
     position: fixed;
     left: 4%;
@@ -1354,14 +1948,20 @@ footer {
     gap: 4px;
     padding: 12px 10px;
     border-radius: 999px;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+    background: color-mix(in srgb, var(--bg-elevated) 95%, transparent);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16);
   }
   #main-nav a { font-size: 11px; }
-  .hero-section { padding: 100px 5% 54px; }
+  .pull-lamp { top: 52px; right: 4%; }
+  .lamp-cord { height: 18px; }
+  .stamp-dock { right: 4%; bottom: 74px; }
+  .hero-section { padding: 98px 5% 54px; }
   .hero-container, .about-grid, .skills-editorial, .contact-spread {
     grid-template-columns: 1fr;
     gap: 28px;
   }
+  body.theme-swiss-bento .hero-text-side { padding: 24px 20px; }
   .page-section { padding: 48px 5%; }
   .exp-grid { padding-left: 22px; gap: 20px; }
   .exp-grid::before { left: 4px; }
@@ -1373,6 +1973,11 @@ footer {
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
+  body.theme-swiss-bento .skill-category,
+  body.theme-swiss-bento .skill-category:not(:first-child) {
+    padding: 20px;
+    border: 1px solid var(--line);
+  }
   .skill-category:last-child { border-bottom: 0; }
   footer { padding-bottom: 84px; }
 }
@@ -1380,24 +1985,41 @@ footer {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto !important; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  .exp-card:hover { transform: none; }
+  .exp-card:hover,
+  .curated-gallery.polaroid-gallery .gallery-item:hover,
+  body.effect-polaroid-gallery .curated-gallery .gallery-item:hover { transform: none; }
+  .custom-cursor { display: none !important; }
 }
 
 @media print {
   .site-header, #main-nav, .lang-switch, .hero-actions, .hero-visual, .discipline-ribbon,
-  .ai-project, .curated-gallery, .lightbox, .btn { display: none !important; }
-  body { background: #fff !important; color: #000 !important; font-size: 10pt; line-height: 1.5; }
+  .ai-project, .curated-gallery, .lightbox, .btn,
+  .slot-widget, .pull-lamp, .lamp-glow, .custom-cursor, .stamp-dock, .ink-stamp { display: none !important; }
+  body,
+  html[data-lamp="dark"] body,
+  body.theme-playful-zine,
+  body.theme-studio-noir {
+    background: #fff !important;
+    background-image: none !important;
+    color: #000 !important;
+    font-size: 10pt;
+    line-height: 1.5;
+  }
   .hero-section { padding: 12px 0 18px; border-bottom: 1px solid #ccc; }
   .hero-container { grid-template-columns: 1fr; }
   .page-section { padding: 14px 0; max-width: none; }
   .skills-band { background: #fff !important; border: 0; }
   .exp-grid { padding-left: 0; gap: 12px; }
   .exp-grid::before, .exp-card::before { display: none; }
-  .exp-card, .exp-card.exp-featured, .edu-card, .project-card {
+  .exp-card, .exp-card.exp-featured, .edu-card, .project-card,
+  .about-note-card, .status-badge, .tag-pill, .exp-pill,
+  body.theme-swiss-bento .hero-text-side,
+  body.theme-swiss-bento .skill-category {
     background: #fff !important;
     color: #000 !important;
     border: 1px solid #ccc !important;
     box-shadow: none !important;
+    transform: none !important;
     padding: 12px 14px;
     break-inside: avoid;
   }
@@ -1523,7 +2145,7 @@ def build_js() -> str:
     sections.forEach(sec => navObserver.observe(sec));
   }
 
-  // Accessible Lightbox for optional gallery
+  // Accessible Lightbox for optional gallery (preserves active language cleanly)
   const lightbox = document.getElementById('portfolio-lightbox');
   if (lightbox) {
     const lbImg = lightbox.querySelector('#lightbox-img');
@@ -1540,8 +2162,12 @@ def build_js() -> str:
       lbImg.src = img.src;
       lbImg.alt = img.alt || '';
       if (lbCap) {
-        const capText = item.querySelector('figcaption')?.textContent?.trim() || '';
-        lbCap.textContent = capText;
+        const fig = item.querySelector('figcaption');
+        if (fig) {
+          lbCap.replaceChildren(...[...fig.children].map(node => node.cloneNode(true)));
+        } else {
+          lbCap.textContent = '';
+        }
       }
       lightbox.classList.add('is-open');
       lightbox.setAttribute('aria-hidden', 'false');
@@ -1562,6 +2188,149 @@ def build_js() -> str:
     });
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && lightbox.classList.contains('is-open')) closeLb();
+    });
+  }
+
+  // Effect 1: Slot Machine Reel
+  const slotWidget = document.querySelector('[data-slot-widget]');
+  if (slotWidget) {
+    const items = [...slotWidget.querySelectorAll('.slot-item')];
+    const spinBtn = slotWidget.querySelector('[data-slot-spin]');
+    const reel = slotWidget.querySelector('.slot-reel');
+    let currentIdx = Math.max(0, items.findIndex(el => el.classList.contains('is-active')));
+    let spinning = false;
+    let spinTimer = 0;
+
+    const showIdx = (idx, landed) => {
+      items.forEach((el, i) => {
+        el.classList.toggle('is-active', i === idx);
+        el.classList.toggle('is-landed', landed && i === idx);
+      });
+      currentIdx = idx;
+    };
+
+    spinBtn?.addEventListener('click', () => {
+      if (spinning || items.length < 2) return;
+      const target = (currentIdx + 1 + Math.floor(Math.random() * (items.length - 1))) % items.length;
+      if (reduce.matches) {
+        showIdx(target, true);
+        return;
+      }
+      spinning = true;
+      reel?.setAttribute('aria-busy', 'true');
+      const totalSteps = Math.max(6, items.length + 3);
+      let step = 0;
+      const tick = () => {
+        step += 1;
+        if (step >= totalSteps) {
+          showIdx(target, true);
+          spinning = false;
+          reel?.setAttribute('aria-busy', 'false');
+          return;
+        }
+        showIdx((currentIdx + 1) % items.length, false);
+        const delay = 55 + Math.round(Math.pow(step / totalSteps, 2) * 165);
+        spinTimer = window.setTimeout(tick, delay);
+      };
+      tick();
+    });
+
+    reduce.addEventListener?.('change', () => {
+      if (reduce.matches && spinning) {
+        window.clearTimeout(spinTimer);
+        spinning = false;
+        reel?.setAttribute('aria-busy', 'false');
+        showIdx(currentIdx, true);
+      }
+    });
+  }
+
+  // Effect 2: Pull Lamp Light/Dark Toggle
+  const lampBtn = document.querySelector('[data-pull-lamp]');
+  if (lampBtn) {
+    const syncLampAria = () => {
+      const mode = root.dataset.lamp === 'dark' ? 'dark' : 'light';
+      lampBtn.setAttribute('aria-pressed', mode === 'dark' ? 'true' : 'false');
+    };
+    syncLampAria();
+    lampBtn.addEventListener('click', () => {
+      root.dataset.lamp = root.dataset.lamp === 'dark' ? 'light' : 'dark';
+      syncLampAria();
+      if (!reduce.matches) {
+        lampBtn.classList.remove('is-pulling');
+        void lampBtn.offsetWidth;
+        lampBtn.classList.add('is-pulling');
+        window.setTimeout(() => lampBtn.classList.remove('is-pulling'), 280);
+      }
+    });
+  }
+
+  // Effect 3: Custom Desktop Cursor
+  const cursor = document.getElementById('custom-cursor');
+  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+  if (cursor && finePointer.matches && !reduce.matches) {
+    let tx = -100, ty = -100, cx = -100, cy = -100, raf = 0;
+    const renderCursor = () => {
+      cx += (tx - cx) * 0.22;
+      cy += (ty - cy) * 0.22;
+      cursor.style.transform = `translate3d(${cx}px, ${cy}px, 0) translate(-50%, -50%)`;
+      if (Math.abs(tx - cx) > 0.3 || Math.abs(ty - cy) > 0.3) {
+        raf = requestAnimationFrame(renderCursor);
+      } else {
+        raf = 0;
+      }
+    };
+    document.addEventListener('mousemove', e => {
+      if (reduce.matches) return;
+      tx = e.clientX;
+      ty = e.clientY;
+      cursor.classList.add('is-visible');
+      const target = e.target;
+      const isView = target instanceof Element && Boolean(target.closest('.gallery-item, .project-card'));
+      const isHover = !isView && target instanceof Element && Boolean(target.closest('a, button, [role="button"]'));
+      cursor.classList.toggle('is-view', isView);
+      cursor.classList.toggle('is-hover', isHover);
+      if (!raf) raf = requestAnimationFrame(renderCursor);
+    }, { passive: true });
+    document.addEventListener('mouseleave', () => cursor.classList.remove('is-visible'));
+  }
+
+  // Effect 4: Interactive Ink Stamp
+  const stampToggle = document.querySelector('[data-stamp-toggle]');
+  const stampClear = document.querySelector('[data-stamp-clear]');
+  const stampTpl = document.getElementById('stamp-label-tpl');
+  if (stampToggle && stampTpl) {
+    let stampMode = false;
+    const stamps = [];
+    const syncClear = () => {
+      if (stampClear) stampClear.hidden = stamps.length === 0;
+    };
+    stampToggle.addEventListener('click', () => {
+      stampMode = !stampMode;
+      stampToggle.setAttribute('aria-pressed', stampMode ? 'true' : 'false');
+      document.body.classList.toggle('is-stamp-mode', stampMode);
+    });
+    stampClear?.addEventListener('click', () => {
+      while (stamps.length) stamps.pop()?.remove();
+      syncClear();
+    });
+    document.addEventListener('click', e => {
+      if (!stampMode || !(e.target instanceof Element)) return;
+      if (e.target.closest('.stamp-dock, .site-header, #main-nav, .pull-lamp, #portfolio-lightbox, a, button, input, iframe')) {
+        return;
+      }
+      if (stamps.length >= 18) stamps.shift()?.remove();
+      const seal = document.createElement('div');
+      seal.className = 'ink-stamp';
+      seal.setAttribute('aria-hidden', 'true');
+      const rot = (Math.random() * 28 - 14).toFixed(1);
+      seal.style.left = `${e.pageX}px`;
+      seal.style.top = `${e.pageY}px`;
+      seal.style.setProperty('--stamp-rot', `${rot}deg`);
+      seal.appendChild(stampTpl.content.cloneNode(true));
+      document.body.appendChild(seal);
+      stamps.push(seal);
+      syncClear();
     });
   }
 })();
@@ -1600,7 +2369,48 @@ def render_metric_value(item: Dict[str, Any], tag: str = 'strong', cls: str = ''
     )
 
 
-def render_html(data: Dict[str, Any], theme: str, inline_css: Optional[str] = None, inline_js: Optional[str] = None) -> str:
+def build_slot_items(data: Dict[str, Any], effects_cfg: Dict[str, Any]) -> List[Any]:
+    custom = effects_cfg.get('slot_items')
+    if isinstance(custom, list) and custom:
+        return [item for item in custom if item]
+    candidates: List[Any] = []
+    seen_keys: Set[Tuple[str, str]] = set()
+
+    def push(val: Any) -> None:
+        zh, en = bi_pair(val)
+        if not zh and not en:
+            return
+        k = (zh.strip(), en.strip())
+        if k not in seen_keys:
+            seen_keys.add(k)
+            candidates.append(val)
+
+    hero = data.get('hero') or {}
+    for r in hero.get('ribbon') or []:
+        push(r)
+    skills = data.get('skills') or {}
+    for cat in skills.get('categories') or []:
+        for t in (cat.get('tags') or [])[:2]:
+            push(t)
+    if hero.get('role'):
+        push(hero.get('role'))
+    if not candidates:
+        push({'zh': '公开可验证经历', 'en': 'Verified Public Facts'})
+        push({'zh': '轻量工程原型', 'en': 'Pragmatic Prototyping'})
+    return candidates[:8]
+
+
+def render_html(
+    data: Dict[str, Any],
+    theme: str,
+    effects: Optional[List[str]] = None,
+    inline_css: Optional[str] = None,
+    inline_js: Optional[str] = None,
+) -> str:
+    active_effects = list(effects or [])
+    effects_set = set(active_effects)
+    effects_cfg = data.get('effects_config') if isinstance(data.get('effects_config'), dict) else {}
+
     meta = data.get('meta', {})
     hero = data.get('hero', {})
     about = data.get('about', {})
@@ -1615,8 +2425,85 @@ def render_html(data: Dict[str, Any], theme: str, inline_css: Optional[str] = No
     title_zh, title_en = bi_pair(meta.get('title') or hero.get('name') or 'Portfolio')
     desc_zh, desc_en = bi_pair(meta.get('description') or hero.get('summary') or '')
     monogram = esc(meta.get('monogram') or 'P')
-    brand_html = render_bi(meta.get('brand_text') or hero.get('name') or '')
-    accent_default = '#526546' if theme == 'editorial-sage' else '#b7432b'
+    brand_raw = meta.get('brand_text') or hero.get('name') or ''
+    brand_html = render_bi(brand_raw)
+
+    accent_defaults = {
+        'editorial-warm': '#b7432b',
+        'editorial-sage': '#526546',
+        'studio-noir': '#e2a857',
+        'swiss-bento': '#1d4ed8',
+        'playful-zine': '#ff4d4f',
+    }
+    accent_default = accent_defaults.get(theme, '#b7432b')
+
+    # Lamp state attributes
+    lamp_attrs = ''
+    pull_lamp_html = ''
+    if 'pull-lamp' in effects_set:
+        raw_lamp = str(effects_cfg.get('lamp_default') or '').strip().lower()
+        lamp_default = raw_lamp if raw_lamp in {'light', 'dark'} else ('dark' if theme == 'studio-noir' else 'light')
+        lamp_attrs = f' data-lamp="{esc(lamp_default)}" data-lamp-default="{esc(lamp_default)}"'
+        pull_lamp_html = (
+            '<div class="pull-lamp">'
+            '<button type="button" class="pull-lamp-btn" data-pull-lamp aria-pressed="false" title="拉灯切换昼夜 / Pull to toggle light">'
+            '<span class="lamp-cord" aria-hidden="true"></span>'
+            '<span class="lamp-shade" aria-hidden="true">'
+            '<svg width="26" height="24" viewBox="0 0 26 24" fill="none">'
+            '<path d="M7 5h12l4 11H3L7 5z" fill="currentColor" opacity="0.9"/>'
+            '<circle cx="13" cy="18" r="3.5" class="lamp-bulb"/>'
+            '</svg>'
+            '</span>'
+            '<span class="lamp-label"><span class="lang-zh">拉灯</span><span class="lang-en">Lamp</span></span>'
+            '</button>'
+            '</div>'
+            '<div class="lamp-glow" aria-hidden="true"></div>'
+        )
+
+    # Slot machine in Hero
+    slot_html = ''
+    if 'slot-machine' in effects_set:
+        s_items = build_slot_items(data, effects_cfg)
+        reel_items = ''.join(
+            f'<div class="slot-item{" is-active" if idx == 0 else ""}">{render_bi(val)}</div>'
+            for idx, val in enumerate(s_items)
+        )
+        slot_html = (
+            '<div class="slot-widget" data-slot-widget>'
+            f'<div class="slot-reel" aria-live="polite">{reel_items}</div>'
+            '<button type="button" class="slot-spin-btn" data-slot-spin>'
+            '<span aria-hidden="true">🎰</span>'
+            '<span class="lang-zh">摇一摇</span><span class="lang-en">Spin</span>'
+            '</button>'
+            '</div>'
+        )
+
+    # Custom cursor
+    cursor_html = (
+        '<div id="custom-cursor" class="custom-cursor" aria-hidden="true"><span class="cursor-pill">VIEW</span></div>'
+        if 'custom-cursor' in effects_set else ''
+    )
+
+    # Interactive Stamp
+    stamp_html = ''
+    if 'stamp' in effects_set:
+        stamp_val = effects_cfg.get('stamp_text')
+        if not stamp_val:
+            b_zh, b_en = bi_pair(brand_raw)
+            m_raw = str(meta.get('monogram') or 'P').strip()
+            stamp_val = {'zh': f'{m_raw} · {b_zh}'.strip(' ·'), 'en': f'{m_raw} · {b_en}'.strip(' ·')}
+        stamp_html = (
+            '<div class="stamp-dock" data-stamp-dock>'
+            '<button type="button" class="stamp-btn" data-stamp-toggle aria-pressed="false">'
+            '<span aria-hidden="true">💮</span>'
+            '<span class="lang-zh">盖章模式</span><span class="lang-en">Stamp Mode</span>'
+            '</button>'
+            '<button type="button" class="stamp-clear-btn" data-stamp-clear hidden>'
+            '<span class="lang-zh">清空印章</span><span class="lang-en">Clear</span>'
+            '</button>'
+            '</div>'
+            f'<template id="stamp-label-tpl">{render_bi(stamp_val)}</template>'
+        )
 
     # 1. Hero
     hero_actions_html = []
@@ -1806,7 +2693,8 @@ def render_html(data: Dict[str, Any], theme: str, inline_css: Optional[str] = No
                 f'</figure>'
             )
         if g_items:
-            gallery_html = f'<div class="curated-gallery">{"".join(g_items)}</div>'
+            gal_cls = 'curated-gallery polaroid-gallery' if 'polaroid-gallery' in effects_set else 'curated-gallery'
+            gallery_html = f'<div class="{gal_cls}">{"".join(g_items)}</div>'
             lightbox_html = (
                 '<div id="portfolio-lightbox" class="lightbox" role="dialog" aria-modal="true" aria-hidden="true">'
                 '<div class="lightbox-inner">'
@@ -1831,11 +2719,14 @@ def render_html(data: Dict[str, Any], theme: str, inline_css: Optional[str] = No
         )
     avail_html = f'<div class="availability-pill">{render_bi(contact.get("availability"))}</div>' if contact.get('availability') else ''
 
+    body_classes = [f'theme-{theme}'] + [f'effect-{eff}' for eff in active_effects]
+    body_cls_str = ' '.join(body_classes)
+
     css_tag = f'<style>\n{inline_css}\n</style>' if inline_css is not None else '<link rel="stylesheet" href="styles.css">'
     js_tag = f'<script>\n{inline_js}\n</script>' if inline_js is not None else '<script src="app.js" defer></script>'
 
     return f"""<!DOCTYPE html>
-<html lang="{esc(default_lang)}" data-default-lang="{esc(default_lang)}" data-title-zh="{esc(title_zh)}" data-title-en="{esc(title_en)}">
+<html lang="{esc(default_lang)}" data-default-lang="{esc(default_lang)}" data-theme="{esc(theme)}"{lamp_attrs} data-title-zh="{esc(title_zh)}" data-title-en="{esc(title_en)}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1843,7 +2734,7 @@ def render_html(data: Dict[str, Any], theme: str, inline_css: Optional[str] = No
   <meta name="description" content="{esc(desc_zh or desc_en)}">
   {css_tag}
 </head>
-<body>
+<body class="{esc(body_cls_str)}">
   <header class="site-header">
     <div class="header-inner">
       <a class="wordmark" href="#hero">{monogram}<span>{brand_html}</span></a>
@@ -1859,6 +2750,7 @@ def render_html(data: Dict[str, Any], theme: str, inline_css: Optional[str] = No
       </button>
     </div>
   </header>
+  {pull_lamp_html}
 
   <main>
     <section id="hero" class="hero-section">
@@ -1872,6 +2764,7 @@ def render_html(data: Dict[str, Any], theme: str, inline_css: Optional[str] = No
             <span class="hero-role">{render_bi(hero.get("role"))}</span>
           </div>
           <p class="hero-desc">{render_bi(hero.get("summary"))}</p>
+          {slot_html}
           <div class="hero-actions">{"".join(hero_actions_html)}</div>
           <div class="hero-stats">{"".join(hero_stats_html)}</div>
         </div>
@@ -1954,6 +2847,8 @@ def render_html(data: Dict[str, Any], theme: str, inline_css: Optional[str] = No
   </footer>
 
   {lightbox_html}
+  {stamp_html}
+  {cursor_html}
   {js_tag}
 </body>
 </html>
@@ -1961,15 +2856,20 @@ def render_html(data: Dict[str, Any], theme: str, inline_css: Optional[str] = No
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description='Render a bilingual Editorial portfolio site from portfolio.json')
+    ap = argparse.ArgumentParser(description='Render a personalized bilingual portfolio site from portfolio.json')
     ap.add_argument('input_json', type=Path, help='Path to portfolio.json')
-    ap.add_argument('-o', '--output', type=Path, required=True, help='Output directory (multi-file) or .html file (--single-file)')
+    ap.add_argument('-o', '--output', type=Path, default=None, help='Output directory (multi-file) or .html file (--single-file)')
     ap.add_argument('--single-file', action='store_true', help='Inline CSS and JS into a single self-contained HTML file')
-    ap.add_argument('--theme', choices=['editorial-warm', 'editorial-sage'], default=None, help='Override JSON theme')
+    ap.add_argument('--theme', choices=list(VALID_THEMES), default=None, help='Override JSON theme')
+    ap.add_argument('--effects', action='append', default=None, help='Comma-separated interactive effects (overrides JSON effects)')
+    ap.add_argument('--audit-only', action='store_true', help='Run public-safety audit only and exit 0/1 without writing files')
     ap.add_argument('--audit-library', type=Path, default=None, help='Optional experience library path for full privacy & banned-number audit')
     ap.add_argument('--redact', action='append', default=[], help='Sensitive term to block before rendering (repeatable or comma-separated)')
     ap.add_argument('--allow-phone', action='store_true', help='Allow 11-digit CN phone numbers during public-safety audit')
     args = ap.parse_args()
+
+    if not args.audit_only and args.output is None:
+        ap.error('渲染模式必须提供 -o/--output（若仅运行安全审计请传 --audit-only）')
 
     if not args.input_json.is_file():
         print(f'找不到输入文件：{args.input_json}', file=sys.stderr)
@@ -1977,9 +2877,11 @@ def main() -> None:
 
     data = json.loads(args.input_json.read_text(encoding='utf-8'))
     theme = args.theme or data.get('theme') or 'editorial-warm'
-    if theme not in {'editorial-warm', 'editorial-sage'}:
-        print(f'不支持的主题 {theme}，仅支持 editorial-warm / editorial-sage', file=sys.stderr)
+    if theme not in VALID_THEMES:
+        print(f'不支持的主题 {theme}，仅支持 {" / ".join(VALID_THEMES)}', file=sys.stderr)
         sys.exit(2)
+
+    effects = resolve_effects(data, args.effects)
 
     extra_redacts = parse_redact_args(args.redact)
     passed, findings, checked_count = audit_portfolio(
@@ -1990,22 +2892,26 @@ def main() -> None:
         print('\n审计未通过：已中止网站生成，请先清理违规内容或禁用数字。', file=sys.stderr)
         sys.exit(1)
 
+    if args.audit_only:
+        print('AUDIT ONLY: PASS（未写入输出文件）')
+        sys.exit(0)
+
     css = build_css(theme)
     js = build_js()
 
     if args.single_file:
         out_html = args.output / 'index.html' if args.output.suffix.lower() not in {'.html', '.htm'} else args.output
         out_html.parent.mkdir(parents=True, exist_ok=True)
-        out_html.write_text(render_html(data, theme, inline_css=css, inline_js=js), encoding='utf-8')
-        print(f'OUT (single-file, {theme}): {out_html} ({out_html.stat().st_size:,} bytes)')
+        out_html.write_text(render_html(data, theme, effects=effects, inline_css=css, inline_js=js), encoding='utf-8')
+        print(f'OUT (single-file, {theme}, effects={",".join(effects) or "none"}): {out_html} ({out_html.stat().st_size:,} bytes)')
     else:
         out_dir = args.output
         out_dir.mkdir(parents=True, exist_ok=True)
         (out_dir / 'styles.css').write_text(css, encoding='utf-8')
         (out_dir / 'app.js').write_text(js, encoding='utf-8')
         index_path = out_dir / 'index.html'
-        index_path.write_text(render_html(data, theme), encoding='utf-8')
-        print(f'OUT (multi-file, {theme}): {out_dir}/index.html, styles.css, app.js')
+        index_path.write_text(render_html(data, theme, effects=effects), encoding='utf-8')
+        print(f'OUT (multi-file, {theme}, effects={",".join(effects) or "none"}): {out_dir}/index.html, styles.css, app.js')
 
 
 if __name__ == '__main__':

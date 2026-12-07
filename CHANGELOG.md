@@ -2,7 +2,22 @@
 
 All notable changes to `resume-skills` will be documented in this file.
 
-## v1.2.1 — 2026-12-07
+## v1.3.0 — 2026-12-07
+
+### Bespoke Portfolio Themes, Interactive Effects & Discovery Workflow (`portfolio-site`)
+- **Creative Discovery Brief (`portfolio-site/SKILL.md`)**:
+  - Added mandatory **Step 0 (4-dimension Creative Discovery Brief)** covering Aesthetic Direction, Assets & Modules, Signature Interactive Effects (1–3 picks), and Public Privacy Boundaries before drafting `portfolio.json` or generating HTML.
+  - Added `--audit-only` workflow guidance so Agents can hand-craft bespoke HTML/CSS/JS while still enforcing the deterministic privacy and banned-number gate.
+- **5 Distinct Visual Themes & 5 Composable Interactive Effects (`render_portfolio.py`, `references/portfolio-schema.md`)**:
+  - Expanded `--theme` / `theme` from 2 to **5 visually distinct themes**: `editorial-warm`, `editorial-sage`, `studio-noir` (high-contrast dark gallery), `swiss-bento` (modular Bento cards + Swiss grotesque typography), and `playful-zine` (dot-grid zine paper + offset hard-ink shadows + sticker tilts).
+  - Added **5 zero-dependency composable interactive effects** via JSON (`effects`, `effects_config`) and CLI (`--effects`): `slot-machine` (`[data-slot-spin]`), `custom-cursor` (`#custom-cursor`, fine-pointer desktop only), `pull-lamp` (`[data-pull-lamp]`, toggling light/dark studio ambiance with warm radial glow), `stamp` (`[data-stamp-toggle]` + `[data-stamp-clear]`, capped at 18 seals), and `polaroid-gallery` (`.polaroid-gallery` tilted photo prints).
+  - All 5 effects degrade gracefully under `prefers-reduced-motion: reduce` and are cleanly hidden in `@media print`.
+  - Added `--audit-only` CLI flag (allows omitting `-o` to run public-safety and library audits with exit code `0`/`1` without writing files).
+- **Browser QA Visual Fixes (`render_portfolio.py`)**:
+  - Added a full-width frosted glass backdrop (`backdrop-filter: blur(12px)`) and hairline bottom border to `.site-header` so scrolled content no longer bleeds behind the wordmark.
+  - Fixed gallery lightbox caption rendering in `build_js()` by cloning `figcaption` child nodes instead of flattening `.textContent`, preserving active-language isolation and spacing between `.frame-number` and caption text.
+- **CI Coverage (`.github/workflows/ci.yml`)**:
+  - Added automated tests verifying all 5 themes, all 5 interactive effect DOM hooks, and `--audit-only` PASS/FAIL behavior without `-o`.
 
 ### Bug Fixes (E2E Audit & Parsing Hardening)
 - **`jd-resume/scripts/check_numbers.py`**:

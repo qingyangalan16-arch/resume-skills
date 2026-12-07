@@ -23,7 +23,7 @@
 |---|---|---|---|---|
 | **阶段 1** | [`experience-library`](experience-library/SKILL.md) | 历史简历、周报、会议纪要、口述 | 模块化事实卡片 + 跨赛道叙事卡 `00b` + 问答知识包 | 盘点经历、统一口径、建唯一事实源 |
 | **阶段 2** | [`jd-resume`](jd-resume/SKILL.md) | 经历库 + 一份岗位 JD | 单页 `.docx` / `.pdf` + 岗位自荐话术（Self-Mkt）+ 溯源底稿 + 台账 | 垂直赛道投递、快速出单页简历与自荐 |
-| **阶段 3** | [`portfolio-site`](portfolio-site/SKILL.md) | 经历库 `🟢` 公开事实 + `portfolio.json` | 6 段式双语静态站（多文件 / 单文件）+ 隐私审计报告 | 个人主页、电子简历链接、按需 AI 问答 |
+| **阶段 3** | [`portfolio-site`](portfolio-site/SKILL.md) | 经历库 `🟢` 公开事实 + `portfolio.json` | 5 风格 × 5 互动特效双语静态站（多文件 / 单文件）+ 隐私审计门禁 | 个人主页、电子简历链接、按需 AI 问答 |
 | **阶段 4** | [`interview-architect`](interview-architect/SKILL.md) | JD / 招生官网 + 经历库 / 简历 / 面经 | 证据矩阵、E-ID/Q-ID 题库、一次一题模拟、二面复盘 | 实习/校招/社招/研究生招生面试备战 |
 
 ---
@@ -43,14 +43,15 @@
   - *"这是一份运营产品实习 JD，从素材库挑经历出一版中文单页投递简历。"*
   - *"这个岗位我适不适合？我该突出哪几段经历？帮我写一段打招呼自荐话术。"*（轻量模式）
 
-### 3. 一键生成双语电子简历网站 & 网站 AI 问答包（`portfolio-site` + `export_public_kb`）
-- **解决什么痛点**：想放个人主页链接给面试官或嵌入“问问 AI 版的我”，但担心把雇主内部业绩（🔴）、未证实估算（P）或个人手机号顺手发上公网。
+### 3. 动笔前先做风格与互动访谈，生成个性化双语电子简历网站（`portfolio-site` + `export_public_kb`）
+- **解决什么痛点**：普通建站模板千人一面、想放个人主页链接给面试官或嵌入“问问 AI 版的我”，又担心把雇主内部业绩（🔴）、未证实估算（P）或个人手机号顺手发上公网。
 - **给 AI 什么 → 直接得到什么产出**：
-  - **独立模式（零前置）**：直接把现有简历与项目链接发给 AI → 脱敏整理成结构化 `portfolio.json`，用 `render_portfolio.py` 零依赖渲染出 6 段式中英双语 Editorial 电子简历网站（双主题、连续组织时间轴、按需点击加载 AI 问答区、支持单文件输出与打印排版），默认内置基础公网安全审计。
+  - **Step 0 风格与互动访谈**：先确认视觉风格（5 套高辨识度主题：`editorial-warm` 暖纸杂志 / `editorial-sage` 鼠尾草极简 / `studio-noir` 暗房美术馆 / `swiss-bento` 瑞士网格 Bento / `playful-zine` 独立 Zine 拼贴撞色，或自定义色板）、照片/图集素材，以及 **1–3 个署名互动特效**（`slot-machine` 老虎机滚轮、`custom-cursor` 定制光标、`pull-lamp` 物理拉绳拉灯、`stamp` 专属印章、`polaroid-gallery` 拍立得画廊）。
+  - **独立模式（零前置）**：直接把现有简历与项目链接发给 AI → 脱敏整理成结构化 `portfolio.json`，用 `render_portfolio.py` 零依赖渲染出个性化双语电子简历网站（或先用 `--audit-only` 跑通门禁再由 Agent 手工精雕专属页面）。
   - **联动模式（已有素材库）**：叠加 `--audit-library` 校验全量数字与敏感词，并可用 `export_public_kb.py --mode public` 导出公网 AI 问答知识包与审计报告。
 - **直接对 AI 说什么**：
-  - *"这是我的旧简历和几个作品链接，帮我脱敏后直接生成一个中英双语 Editorial 电子简历网站。"*（零前置独立模式）
-  - *"基于素材库里的 🟢 公开事实，生成双语电子简历网站并跑一遍全量隐私与禁用数字审计。"*（联动模式）
+  - *"这是我的旧简历和几个作品链接，帮我做个个性化双语电子简历网站，先跟我确认风格和互动特效。"*（零前置独立模式）
+  - *"基于素材库里的 🟢 公开事实，用 swiss-bento 风格 + pull-lamp 和 slot-machine 特效生成网站，并跑全量隐私与禁用数字审计。"*（联动模式）
 
 ### 4. 从简历深挖、模拟面试到多轮复盘（`interview-architect`）
 - **解决什么痛点**：常规 Prompt 只会吐出空泛“常见问题与模板化漂亮答案”，一遇到面试官按简历层层追问指标口径、或一面结束要紧接着备战二面就立刻露怯。
@@ -91,7 +92,7 @@
 |---|---|---|
 | [`experience-library`](experience-library/SKILL.md) | 抽取事实拆成模块卡片，标注三把尺子；维护跨赛道叙事卡 `00b`、职业照/主页配置与高价值缺失追问 | [`export_public_kb.py`](experience-library/scripts/export_public_kb.py)：公网问答包白名单导出 + 私密模拟面试包 + 审计报告 |
 | [`jd-resume`](jd-resume/SKILL.md) | 四层拆解 JD，选经历、灵活排序、改写中/英文 bullet；输出可编辑 `.docx` + 单页 `.pdf` + 岗位自荐话术（Self-Mkt）+ 溯源底稿并登记投递台账 | [`check_numbers.py`](jd-resume/scripts/check_numbers.py)：数字与红线溯源<br>[`render_resume.py`](jd-resume/scripts/render_resume.py)：单页 `.docx`/`.pdf`/PNG 渲染与 `≥95%` / 半行质感质检 |
-| [`portfolio-site`](portfolio-site/SKILL.md) | 读取 `🟢` 公开事实生成 6 段式双语 Editorial 个人电子简历与作品集网站（双主题、连续时间轴、按需 AI 问答、打印排版） | [`render_portfolio.py`](portfolio-site/scripts/render_portfolio.py)：零依赖多文件/单文件渲染 + `--audit-library` 隐私数字门禁 |
+| [`portfolio-site`](portfolio-site/SKILL.md) | 动笔前先做 4 维风格与互动访谈，生成 5 套高辨识度主题 × 5 种互动特效的个性化双语网站（含按需 AI 问答、打印排版） | [`render_portfolio.py`](portfolio-site/scripts/render_portfolio.py)：零依赖多文件/单文件渲染 + `--audit-only` / `--audit-library` 隐私数字门禁 |
 | [`interview-architect`](interview-architect/SKILL.md) | 以面试官视角覆盖求职与申研 7 种备战模式（`full/sprint/deep-dive/mock/debrief/admissions/targeted`） | 纯 Markdown 零脚本依赖，内置 5 份方法论指南、2 份模板与 12 个评估场景（见 [`interview-architect/README.md`](interview-architect/README.md)） |
 
 ```text

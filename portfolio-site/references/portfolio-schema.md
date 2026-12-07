@@ -1,6 +1,6 @@
 # 结构化个人网站 JSON 规范（供 `scripts/render_portfolio.py` 使用）
 
-`render_portfolio.py` 将一份结构化 `portfolio.json` 渲染为中英双语 Editorial 个人电子简历网站（输出多文件静态站或 `--single-file` 单文件 HTML）。
+`render_portfolio.py` 将一份结构化 `portfolio.json` 渲染为中英双语个性化电子简历网站（输出多文件静态站或 `--single-file` 单文件 HTML），支持 5 套高辨识度主题与 5 种可选互动特效，且内置 `--audit-only` 安全审计门禁。
 
 > 下方示例使用 100% 虚构人物与经历，且仅包含 `🟢` 公开事实。
 
@@ -18,6 +18,16 @@
 {
   "theme": "editorial-warm",
   "default_lang": "zh",
+  "effects": ["pull-lamp", "slot-machine"],
+  "effects_config": {
+    "slot_items": [
+      { "zh": "一线约束建模", "en": "Frontline Constraint Modeling" },
+      { "zh": "SQL & Python 归因", "en": "SQL & Python Analytics" },
+      { "zh": "轻量全栈原型", "en": "Full-Stack Prototyping" }
+    ],
+    "stamp_text": "LM · 2026",
+    "lamp_default": "light"
+  },
   "meta": {
     "title": { "zh": "林明｜产品与数据分析作品集", "en": "Lin Ming — Product & Analytics Portfolio" },
     "description": { "zh": "聚焦业务痛点拆解与轻量效率工具搭建的个人电子简历。", "en": "Bilingual editorial resume focusing on workflow abstraction and lightweight tools." },
@@ -167,12 +177,27 @@
 
 ## 关键字段说明
 
-- `theme`：`"editorial-warm"`（默认，暖纸米白 + 朱砂红）或 `"editorial-sage"`（暖石白 + 鼠尾草绿）。命令行 `--theme` 可覆盖此值。
+- `theme`：支持以下 5 套视觉风格（命令行 `--theme` 可覆盖此值）：
+  - `"editorial-warm"`（默认）：暖纸米白 `#f5f1e9` + 墨紫黑 `#29202d` + 朱砂红 `#b7432b`，衬线大标题 + 拱门人像框。
+  - `"editorial-sage"`：暖石白 `#fafaf9` + 森林墨绿 `#29362a` + 鼠尾草绿 `#526546`，柔和圆角卡片。
+  - `"studio-noir"`：暗房美术馆深炭黑 `#0e0f12` + 暖象牙白 `#f3efe6` + 琥珀金 `#e2a857`，高对比细边框与矩形哑光画廊卡。
+  - `"swiss-bento"`：瑞士网格 Bento 卡片（纯白/浅灰画布 `#f4f5f7` + 国际蓝 `#1d4ed8` + 现代无衬线几何字体与紧凑圆角网格）。
+  - `"playful-zine"`：独立 Zine 拼贴撞色（奶油点阵纸底 `#fffaf0` + 珊瑚红/钴蓝/明黄贴纸标签 + 硬核偏移黑框阴影与微倾拼贴张力）。
 - `default_lang`：`"zh"`（页面初始为 `zh-CN`）或 `"en"`（初始为 `en`）。访客切换后会记录在 `localStorage`。
+- `effects`（可选字符串数组）：开启 1–3 个交互特效（命令行 `--effects` 逗号分隔列表可覆盖此值）。可选值：
+  - `"slot-machine"`：首屏机械老虎机 / 翻牌滚轮展示亮点标签，带「摇一摇 / Spin」按钮。
+  - `"custom-cursor"`：桌面端平滑跟随定制圆环光标（悬停作品卡提示 `VIEW`，自动在触屏端与 `prefers-reduced-motion` 下隐藏）。
+  - `"pull-lamp"`：右上角物理拉绳拉灯开关，一键切换昼/夜工作室氛围并伴随暖光晕。
+  - `"stamp"`：右下角专属印章模式按钮，点击画布/卡片可盖下随机微倾角红印签章，支持一键清空。
+  - `"polaroid-gallery"`：将 `gallery` 升级为带相纸白边、微倾角与手写风编号的拍立得互动作品墙。
+- `effects_config`（可选对象）：用于细粒度定制各交互特效参数：
+  - `slot_items`：字符串或双语对象数组（如 `[{"zh": "一线约束建模", "en": "Constraint Modeling"}]`）；省略时自动从 `hero.ribbon`、`skills` 标签与 `hero.role` 抽取填充。同样会经过公网隐私与禁用数字审计。
+  - `stamp_text`：短签章文字（支持字符串或双语对象，如 `"HG · 2026"` 或 `"LIN MING"`）；省略时默认使用 `meta.monogram` 与品牌名组合。同样会经过公网隐私审计。
+  - `lamp_default`：`"light"` 或 `"dark"`（`pull-lamp` 的初始昼夜状态；省略时 `studio-noir` 默认为 `"dark"`，其余 4 套主题默认为 `"light"`）。
 - `hero.portrait`：本地相对路径或 `https://` 图片地址；留空 `""` 时自动渲染纯排版几何简标卡片，不会出现破图。
 - `experience.items[].brand_color`：每段经历时间轴节点与悬浮高亮的主题色（合法 CSS 十六进制色值，如 `"#b7432b"`）。
-- `experience.items[].featured`：`true` 时该卡片以深色反白（Ink / Forest）视觉突出展示；打印时自动恢复为白底黑字。
+- `experience.items[].featured`：`true` 时该卡片以深色/重点聚光反白视觉突出展示；打印时自动恢复为白底黑字。
 - `projects.ai_assistant.iframe_url`：填入 Dify / Coze / 自定义 Web Chat 的 `https://` 嵌入地址后，页面会渲染按需点击加载按钮（`data-demo-launch`）；留空则渲染说明卡片与示例提问，不产生无效空白 iframe。
-- `gallery`：可选作品图集数组（`[{"src": "...", "alt": {...}, "caption": {...}, "number": "01"}]`），非空时自动渲染图集网格与支持 `Esc` 关闭的无障碍 Lightbox。
+- `gallery`：可选作品图集数组（`[{"src": "...", "alt": {...}, "caption": {...}, "number": "01"}]`），非空时自动渲染图集网格（启用 `"polaroid-gallery"` 时呈拍立得相纸墙）与支持 `Esc` 关闭的无障碍 Lightbox。
 - `contact.links`：默认仅放邮箱、主页、GitHub/LinkedIn 等公开渠道；请勿在公开网站放入未脱敏的个人手机号。
 - `hero.stats` / `experience.items[].impact` / `projects.items[].metrics` 中的 `value` 与 `suffix` 均支持纯字符串或双语对象（例如 `"value": {"zh": "20W+", "en": "200K+"}` 或 `"suffix": {"zh": "W+", "en": "0K+"}`），同时完全向后兼容纯字符串写法。

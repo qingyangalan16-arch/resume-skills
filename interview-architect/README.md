@@ -3,6 +3,8 @@
 > 面向实习、校招、社招与研究生/商学院招生面试的**证据驱动型面试架构师 Skill**。  
 > 从面试官决策视角反推能力要求、项目证据卡、口述答案、业务场景题、模拟面试与多轮复盘迭代。
 
+![interview-architect 面试准备概览](../docs/images/interview-architect.jpg)
+
 ---
 
 ## 核心特性
@@ -15,6 +17,11 @@
    - `debrief`：一面/二面复盘迭代（记录真实被问原题，保留历史 ID，标出 `NEW` / `UPDATED` / `ARCHIVED` 与变更日志）。
    - `admissions`：研究生 / 商学院招生面试适配（项目培养目标、课程与就业核验、Why School / Why Now / Plan B）。
    - `targeted`：单题或单模块定向打磨，不重复生成无关模块。
+
+![模拟面试与实时反馈示意](../docs/images/mock-interview.jpg)
+
+*注：配图右侧终端画面为工作流示意；`interview-architect` 为纯 Markdown Skill，零脚本依赖，安装后即可在对话中直接触发。*
+
 2. **与 `experience-library` / `jd-resume` 无缝联动**：
    - 若已建好经历素材库或投递版简历，直接读取 `export_public_kb.py --mode interview` 导出的私密面试包、`00b_职业叙事与边界.md` 与投递底稿，保证面试口径与简历 100% 同源一致；也可零基础独立使用。
 3. **严格防幻觉与信息四分法**：

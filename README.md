@@ -85,6 +85,14 @@
 
 <img src="docs/images/sample-resume.png" alt="示例单页简历" width="560">
 
+### 面试架构师与模拟面试示意
+
+<img src="docs/images/interview-architect.jpg" alt="interview-architect 面试准备与能力证据矩阵" width="720">
+
+<img src="docs/images/mock-interview.jpg" alt="interview-architect 模拟面试与结构化反馈" width="720">
+
+*注：配图右侧终端画面为工作流示意；`interview-architect`（含内置 `mock` 模式）为纯 Markdown Skill，无需额外脚本即可直接在对话中触发。*
+
 ### 包含的 4 个 Skills 与目录结构
 
 | Skill | 做什么 | 配套脚本 / 资产 |
@@ -120,7 +128,7 @@ resume-skills/
 │   ├── assets/              # intake-template.md / prep-pack-template.md
 │   ├── references/          # evidence-and-stories / question-design / domain-playbooks / mock-and-debrief / admissions
 │   └── evals/               # scenarios.md
-├── docs/                    # README 用图与生成主视觉的 hero.html
+├── docs/                    # README 配图与生成主视觉的 hero.html
 ├── examples/                # 100% 虚构示例素材库、简历与双语网站，可直接跑通全部四条脚本
 │   ├── sample-library/
 │   ├── sample-portfolio.json

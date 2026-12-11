@@ -315,13 +315,23 @@ jobs:
 
           python3 portfolio-site/scripts/render_portfolio.py examples/sample-portfolio.json \
             -o /tmp/ci-effects-site --theme studio-noir \
-            --effects pull-lamp,slot-machine,custom-cursor,stamp,polaroid-gallery
+            --effects pull-lamp,slot-machine,custom-cursor,stamp,polaroid-gallery,scroll-progress,card-tilt,magnetic-buttons,typewriter-headline,confetti-contact
           python3 - <<'PY'
           from pathlib import Path
           html = Path('/tmp/ci-effects-site/index.html').read_text(encoding='utf-8')
-          for hook in ('data-pull-lamp', 'data-slot-spin', 'custom-cursor', 'data-stamp-toggle', 'polaroid-gallery'):
+          css = Path('/tmp/ci-effects-site/styles.css').read_text(encoding='utf-8')
+          js = Path('/tmp/ci-effects-site/app.js').read_text(encoding='utf-8')
+          for hook in (
+              'data-pull-lamp', 'data-slot-spin', 'custom-cursor', 'data-stamp-toggle',
+              'polaroid-gallery', 'data-scroll-progress', 'effect-card-tilt',
+              'effect-magnetic-buttons', 'data-typewriter', 'data-confetti-trigger',
+          ):
               assert hook in html, f'Missing effect hook {hook} in rendered HTML'
-          print('All 5 themes and 5 interactive effect hooks verified.')
+          for css_hook in ('.scroll-progress-bar', '.typewriter-line', '.confetti-particle'):
+              assert css_hook in css, f'Missing CSS rule {css_hook}'
+          for js_hook in ('data-scroll-progress', 'data-typewriter', 'data-confetti-trigger'):
+              assert js_hook in js, f'Missing JS handler {js_hook}'
+          print('All 5 themes and 10 interactive effect hooks verified.')
           PY
 
           # --audit-only without -o: PASS on sample-portfolio.json, FAIL on leaky JSON
@@ -370,6 +380,28 @@ jobs:
               props = json.loads(r.read().decode('utf-8'))
               assert len(props['proposals_data']['proposals']) >= 3
 
+          # Upload valid 1x1 PNG to portrait and gallery
+          import base64
+          tiny_png_b64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ZkAAAAASUVORK5CYII='
+          tiny_data_url = f'data:image/png;base64,{tiny_png_b64}'
+          uploaded_paths = {}
+          for slot, fname in (('portrait', 'avatar.png'), ('gallery', 'shot.png')):
+              up_req = urllib.request.Request(
+                  f'{base}/api/upload',
+                  data=json.dumps({'slot': slot, 'filename': fname, 'data_url': tiny_data_url}).encode('utf-8'),
+                  headers={'Content-Type': 'application/json'},
+                  method='POST',
+              )
+              with opener.open(up_req, timeout=3) as r:
+                  assert r.status == 200
+                  up_res = json.loads(r.read().decode('utf-8'))
+                  assert up_res['status'] == 'ok' and up_res['path'].startswith(f'uploads/{slot}/')
+                  uploaded_paths[slot] = up_res['path']
+              with opener.open(f'{base}{up_res["url"]}', timeout=3) as gr:
+                  assert gr.status == 200
+                  assert gr.headers.get('Content-Type') == 'image/png'
+                  assert gr.read() == base64.b64decode(tiny_png_b64)
+
           payload = {
               'selected_proposal_id': 'custom',
               'theme_base': 'editorial-warm',
@@ -388,14 +420,23 @@ jobs:
                   'density': 'airy',
                   'layout': 'bento',
               },
-              'effects': ['pull-lamp', 'slot-machine'],
+              'effects': ['pull-lamp', 'slot-machine', 'scroll-progress', 'typewriter-headline', 'confetti-contact'],
               'custom_effects_note': '',
               'language': {'mode': 'bilingual', 'default_lang': 'en'},
               'modules': {
                   'about': True, 'experience': True, 'skills': True,
-                  'projects': True, 'ai_qa': True, 'gallery': False, 'contact': True,
+                  'projects': True, 'ai_qa': True, 'gallery': True, 'contact': True,
               },
-              'assets': {'use_portrait': False, 'auto_fetch_logos': True, 'use_gallery': False},
+              'assets': {
+                  'use_portrait': True,
+                  'auto_fetch_logos': True,
+                  'use_gallery': True,
+                  'uploaded': {
+                      'portrait': uploaded_paths['portrait'],
+                      'gallery': [{'path': uploaded_paths['gallery'], 'caption': {'zh': '原型截图', 'en': 'Prototype Shot'}}],
+                      'logos': [],
+                  },
+              },
               'privacy': {'allow_phone': False, 'redact_terms': ['内部代号北极星']},
               'reference_urls': [],
               'freeform_notes': '',
@@ -439,5 +480,12 @@ jobs:
           header_rule = re.search(r'\.site-header\s*\{([^}]*)\}', css)
           assert header_rule and 'backdrop-filter' not in header_rule.group(1), \
               '.site-header itself must not have backdrop-filter (traps fixed #main-nav on mobile)'
-          print('preference_ui round-trip and custom design_tokens rendering verified.')
+          out_dir = Path('/tmp/ci-custom-tokens')
+          portrait_files = list((out_dir / 'images' / 'uploaded' / 'portrait').glob('*.png'))
+          gallery_files = list((out_dir / 'images' / 'uploaded' / 'gallery').glob('*.png'))
+          assert len(portrait_files) == 1 and f'images/uploaded/portrait/{portrait_files[0].name}' in html, \
+              'Uploaded portrait PNG was not copied and wired into index.html'
+          assert len(gallery_files) == 1 and f'images/uploaded/gallery/{gallery_files[0].name}' in html, \
+              'Uploaded gallery PNG was not copied and wired into index.html'
+          print('preference_ui round-trip, upload wiring, and custom design_tokens rendering verified.')
           PY

@@ -23,6 +23,7 @@ import argparse
 import html
 import json
 import re
+import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,7 +35,18 @@ DERIVED_INDEX_NAMES = {'README.md', '00_经历总览.md', '10_JD_适配索引.md
 DERIVED_PREFIXES = ('00b_',)
 
 VALID_THEMES = ('editorial-warm', 'editorial-sage', 'studio-noir', 'swiss-bento', 'playful-zine')
-VALID_EFFECTS = ('slot-machine', 'custom-cursor', 'pull-lamp', 'stamp', 'polaroid-gallery')
+VALID_EFFECTS = (
+    'slot-machine',
+    'custom-cursor',
+    'pull-lamp',
+    'stamp',
+    'polaroid-gallery',
+    'scroll-progress',
+    'card-tilt',
+    'magnetic-buttons',
+    'typewriter-headline',
+    'confetti-contact',
+)
 VALID_TYPOGRAPHIES = ('editorial-serif', 'swiss-sans', 'mono-tech', 'zine-display')
 VALID_SURFACES = ('minimal', 'elevated', 'bordered', 'brutalist')
 VALID_DENSITIES = ('compact', 'balanced', 'airy')
@@ -2352,8 +2364,166 @@ body.effect-polaroid-gallery .curated-gallery .gallery-item figcaption {
   font-size: 13.5px;
 }
 
+/* Effect 5: Polaroid / Film-Print Gallery (above in CSS) */
+/* Effect 6: Scroll Progress Bar */
+.scroll-progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 1050;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--line) 45%, transparent);
+}
+.scroll-progress-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, var(--accent) 0%, var(--accent-secondary, var(--accent)) 100%);
+  transition: transform 0.08s linear;
+}
+.scroll-progress-pill {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 1050;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+  border: 1px solid var(--line-strong);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.22);
+}
+
+/* Effect 7: 3D Magnetic Card Tilt */
+@media (hover: hover) and (pointer: fine) {
+  body.effect-card-tilt .exp-card,
+  body.effect-card-tilt .project-card,
+  body.effect-card-tilt .image-frame,
+  body.effect-card-tilt .monogram-plate {
+    transform-style: preserve-3d;
+    will-change: transform;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  body.effect-card-tilt .exp-card.is-tilting,
+  body.effect-card-tilt .project-card.is-tilting,
+  body.effect-card-tilt .image-frame.is-tilting,
+  body.effect-card-tilt .monogram-plate.is-tilting {
+    box-shadow: 0 20px 40px -20px color-mix(in srgb, var(--accent) 34%, rgba(0, 0, 0, 0.45));
+  }
+}
+
+/* Effect 8: Magnetic Buttons */
+@media (hover: hover) and (pointer: fine) {
+  body.effect-magnetic-buttons .btn,
+  body.effect-magnetic-buttons .lang-switch {
+    will-change: transform;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+}
+
+/* Effect 9: Typewriter Dynamic Tagline */
+.typewriter-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 6px 12px;
+  border-radius: var(--radius-btn);
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  max-width: 100%;
+}
+.typewriter-prefix { color: var(--accent); font-weight: 700; }
+.typewriter-caret {
+  width: 2px;
+  height: 1.05em;
+  background: var(--accent);
+  display: inline-block;
+  animation: blinkCaret 0.9s steps(2, start) infinite;
+}
+@keyframes blinkCaret {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+/* Effect 10: Confetti Contact Copy */
+.contact-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.contact-row .contact-link {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+.contact-copy-btn {
+  flex-shrink: 0;
+  cursor: pointer;
+  padding: 5px 11px;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--line-strong);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+.contact-copy-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--btn-primary-text);
+}
+.copy-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 3100;
+  transform: translate(-50%, 16px);
+  opacity: 0;
+  pointer-events: none;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--dark-surface);
+  color: var(--dark-text);
+  border: 1px solid var(--line-strong);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.35);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.copy-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.confetti-particle {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 3200;
+  will-change: transform, opacity;
+}
+
 /* Mobile Responsive */
 @media (max-width: 768px) {
+  .scroll-progress-pill { left: 4%; bottom: 74px; }
+  .copy-toast { bottom: 78px; }
   .header-inner { padding: 12px 5%; }
   #main-nav {
     position: fixed;
@@ -2404,15 +2574,22 @@ body.effect-polaroid-gallery .curated-gallery .gallery-item figcaption {
   html { scroll-behavior: auto !important; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .exp-card:hover,
+  body.effect-card-tilt .exp-card,
+  body.effect-card-tilt .project-card,
+  body.effect-card-tilt .image-frame,
+  body.effect-card-tilt .monogram-plate,
+  body.effect-magnetic-buttons .btn,
+  body.effect-magnetic-buttons .lang-switch,
   .curated-gallery.polaroid-gallery .gallery-item:hover,
-  body.effect-polaroid-gallery .curated-gallery .gallery-item:hover { transform: none; }
-  .custom-cursor { display: none !important; }
+  body.effect-polaroid-gallery .curated-gallery .gallery-item:hover { transform: none !important; }
+  .custom-cursor, .typewriter-caret { display: none !important; }
 }
 
 @media print {
   .site-header, #main-nav, .lang-switch, .hero-actions, .hero-visual, .discipline-ribbon,
   .ai-project, .curated-gallery, .lightbox, .btn,
-  .slot-widget, .pull-lamp, .lamp-glow, .custom-cursor, .stamp-dock, .ink-stamp { display: none !important; }
+  .slot-widget, .pull-lamp, .lamp-glow, .custom-cursor, .stamp-dock, .ink-stamp,
+  .scroll-progress-bar, .scroll-progress-pill, .typewriter-line, .contact-copy-btn, .copy-toast, .confetti-particle { display: none !important; }
   body,
   html[data-lamp="dark"] body,
   html[data-base-scheme="dark"] body,
@@ -2769,6 +2946,183 @@ def build_js() -> str:
       syncClear();
     });
   }
+
+  // Effect 6: Scroll Progress Bar
+  const progressBar = document.querySelector('[data-scroll-progress]');
+  if (progressBar) {
+    const fill = progressBar.querySelector('.scroll-progress-fill');
+    const pill = document.querySelector('[data-scroll-pill]');
+    let pRaf = 0;
+    const updateProgress = () => {
+      pRaf = 0;
+      const doc = document.documentElement;
+      const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+      const ratio = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+      if (fill) fill.style.transform = `scaleX(${ratio.toFixed(4)})`;
+      if (pill) pill.textContent = `${Math.round(ratio * 100)}%`;
+    };
+    window.addEventListener('scroll', () => {
+      if (!pRaf) pRaf = requestAnimationFrame(updateProgress);
+    }, { passive: true });
+    window.addEventListener('resize', updateProgress, { passive: true });
+    updateProgress();
+  }
+
+  // Effect 7: 3D Magnetic Card Tilt
+  if (document.body.classList.contains('effect-card-tilt') && finePointer.matches && !reduce.matches) {
+    document.querySelectorAll('.exp-card, .project-card, .image-frame, .monogram-plate').forEach(card => {
+      card.addEventListener('mousemove', e => {
+        if (reduce.matches) return;
+        const rect = card.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const rx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+        const ry = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+        const rotY = (rx * 4.5).toFixed(2);
+        const rotX = (-ry * 4.5).toFixed(2);
+        card.classList.add('is-tilting');
+        card.style.transform = `perspective(900px) rotateX(${rotX}deg) rotateY(${rotY}deg) translateY(-2px)`;
+      }, { passive: true });
+      card.addEventListener('mouseleave', () => {
+        card.classList.remove('is-tilting');
+        card.style.transform = '';
+      });
+    });
+  }
+
+  // Effect 8: Magnetic Buttons
+  if (document.body.classList.contains('effect-magnetic-buttons') && finePointer.matches && !reduce.matches) {
+    document.querySelectorAll('.btn-primary, .btn-secondary, .lang-switch').forEach(btn => {
+      btn.addEventListener('mousemove', e => {
+        if (reduce.matches) return;
+        const rect = btn.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const dx = ((e.clientX - rect.left) / rect.width - 0.5) * 10;
+        const dy = ((e.clientY - rect.top) / rect.height - 0.5) * 8;
+        btn.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+      }, { passive: true });
+      btn.addEventListener('mouseleave', () => {
+        btn.style.transform = '';
+      });
+    });
+  }
+
+  // Effect 9: Typewriter Dynamic Tagline
+  const twEl = document.querySelector('[data-typewriter]');
+  if (twEl) {
+    const twText = twEl.querySelector('.typewriter-text');
+    let zhList = [];
+    let enList = [];
+    try { zhList = JSON.parse(twEl.dataset.itemsZh || '[]'); } catch (_) {}
+    try { enList = JSON.parse(twEl.dataset.itemsEn || '[]'); } catch (_) {}
+    const getItems = () => (root.lang === 'en' ? enList : zhList);
+    if (twText && (zhList.length || enList.length)) {
+      if (reduce.matches) {
+        twText.textContent = getItems()[0] || '';
+      } else {
+        let pIdx = 0;
+        let cIdx = 0;
+        let deleting = false;
+        const stepType = () => {
+          if (reduce.matches) {
+            twText.textContent = getItems()[0] || '';
+            return;
+          }
+          const items = getItems();
+          const phrase = String(items[pIdx % items.length] || '');
+          if (!phrase) return;
+          if (!deleting) {
+            cIdx = Math.min(phrase.length, cIdx + 1);
+            twText.textContent = phrase.slice(0, cIdx);
+            if (cIdx >= phrase.length) {
+              deleting = true;
+              window.setTimeout(stepType, 1600);
+              return;
+            }
+            window.setTimeout(stepType, 65);
+          } else {
+            cIdx = Math.max(0, cIdx - 1);
+            twText.textContent = phrase.slice(0, cIdx);
+            if (cIdx <= 0) {
+              deleting = false;
+              pIdx = (pIdx + 1) % items.length;
+              window.setTimeout(stepType, 320);
+              return;
+            }
+            window.setTimeout(stepType, 34);
+          }
+        };
+        window.setTimeout(stepType, 550);
+      }
+    }
+  }
+
+  // Effect 10: Confetti Contact Copy
+  const copyToast = document.getElementById('copy-toast');
+  let toastTimer = 0;
+  const showCopyToast = msg => {
+    if (!copyToast) return;
+    copyToast.textContent = msg;
+    copyToast.classList.add('is-visible');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => copyToast.classList.remove('is-visible'), 1800);
+  };
+  const spawnConfetti = (x, y) => {
+    if (reduce.matches) return;
+    const styles = getComputedStyle(root);
+    const colors = [
+      styles.getPropertyValue('--accent').trim() || '#1d4ed8',
+      styles.getPropertyValue('--accent-secondary').trim() || '#0ea5e9',
+      '#facc15',
+      '#34d399',
+    ];
+    for (let i = 0; i < 18; i++) {
+      const p = document.createElement('span');
+      p.className = 'confetti-particle';
+      p.setAttribute('aria-hidden', 'true');
+      p.style.background = colors[i % colors.length];
+      p.style.left = `${x}px`;
+      p.style.top = `${y}px`;
+      const angle = (Math.PI * 2 * i) / 18 + (Math.random() - 0.5) * 0.35;
+      const dist = 36 + Math.random() * 58;
+      const dx = Math.cos(angle) * dist;
+      const dy = Math.sin(angle) * dist - 18;
+      const rot = Math.round(Math.random() * 320 - 160);
+      document.body.appendChild(p);
+      requestAnimationFrame(() => {
+        p.style.transition = 'transform 0.68s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.68s ease';
+        p.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) rotate(${rot}deg)`;
+        p.style.opacity = '0';
+      });
+      window.setTimeout(() => p.remove(), 740);
+    }
+  };
+  document.querySelectorAll('[data-confetti-trigger]').forEach(btn => {
+    btn.addEventListener('click', async e => {
+      const val = btn.dataset.copyValue || '';
+      if (!val) return;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(val);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = val;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        showCopyToast((root.lang === 'en' ? 'Copied: ' : '已复制：') + val);
+      } catch (_) {
+        showCopyToast(val);
+      }
+      const rect = btn.getBoundingClientRect();
+      const cx = e.clientX || rect.left + rect.width / 2;
+      const cy = e.clientY || rect.top + rect.height / 2;
+      spawnConfetti(cx, cy);
+    });
+  });
 })();
 """
 
@@ -2834,6 +3188,147 @@ def build_slot_items(data: Dict[str, Any], effects_cfg: Dict[str, Any]) -> List[
         push({'zh': '公开可验证经历', 'en': 'Verified Public Facts'})
         push({'zh': '轻量工程原型', 'en': 'Pragmatic Prototyping'})
     return candidates[:8]
+
+
+def build_typewriter_items(data: Dict[str, Any], effects_cfg: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+    custom = effects_cfg.get('typewriter_items')
+    raw_items: List[Any] = []
+    if isinstance(custom, list) and custom:
+        raw_items = [item for item in custom if item]
+    else:
+        hero = data.get('hero') or {}
+        if hero.get('role'):
+            raw_items.append(hero['role'])
+        for r in (hero.get('ribbon') or [])[:5]:
+            raw_items.append(r)
+        if not raw_items:
+            raw_items = [{'zh': '产品思维 · 数据洞察 · 工程实现', 'en': 'Product · Analytics · Engineering'}]
+
+    zh_list: List[str] = []
+    en_list: List[str] = []
+    for item in raw_items[:8]:
+        z, e = bi_pair(item)
+        if z.strip():
+            zh_list.append(z.strip())
+        if e.strip():
+            en_list.append(e.strip())
+    if not zh_list:
+        zh_list = en_list or ['Portfolio']
+    if not en_list:
+        en_list = zh_list or ['Portfolio']
+    return zh_list, en_list
+
+
+def prepare_uploaded_assets(
+    render_data: Dict[str, Any],
+    prefs: Dict[str, Any],
+    pref_path: Optional[Path],
+) -> List[Tuple[Path, str]]:
+    """根据 preferences.json 中的 assets.uploaded 注入相对路径并返回 (src, dst_rel) 复制清单。"""
+    if pref_path is None:
+        return []
+    assets_cfg = prefs.get('assets') if isinstance(prefs.get('assets'), dict) else {}
+    uploaded = assets_cfg.get('uploaded') if isinstance(assets_cfg.get('uploaded'), dict) else {}
+    if not uploaded:
+        return []
+
+    pref_dir = pref_path.resolve().parent
+    uploads_root = (pref_dir / 'uploads').resolve()
+    copy_jobs: List[Tuple[Path, str]] = []
+
+    def _safe_src(rel: Any, expected_slot: str) -> Optional[Tuple[Path, str]]:
+        if not isinstance(rel, str):
+            return None
+        clean = rel.strip().replace('\\', '/')
+        if not clean.startswith(f'uploads/{expected_slot}/') or '..' in clean.split('/'):
+            return None
+        candidate = (pref_dir / clean).resolve()
+        if uploads_root not in candidate.parents or not candidate.is_file():
+            return None
+        dst_rel = f'images/uploaded/{expected_slot}/{candidate.name}'
+        return candidate, dst_rel
+
+    # 1. Portrait
+    if assets_cfg.get('use_portrait', True):
+        p_res = _safe_src(uploaded.get('portrait'), 'portrait')
+        if p_res:
+            src_p, dst_p = p_res
+            copy_jobs.append((src_p, dst_p))
+            hero = dict(render_data.get('hero') or {})
+            hero['portrait'] = dst_p
+            render_data['hero'] = hero
+
+    # 2. Gallery
+    if assets_cfg.get('use_gallery', True) and isinstance(uploaded.get('gallery'), list):
+        new_items: List[Dict[str, Any]] = []
+        for g_item in uploaded['gallery']:
+            if not isinstance(g_item, dict):
+                continue
+            g_res = _safe_src(g_item.get('path'), 'gallery')
+            if not g_res:
+                continue
+            src_g, dst_g = g_res
+            copy_jobs.append((src_g, dst_g))
+            cap = g_item.get('caption') if isinstance(g_item.get('caption'), dict) else {'zh': '', 'en': ''}
+            cap_zh = str(cap.get('zh') or '').strip()
+            cap_en = str(cap.get('en') or '').strip()
+            new_items.append({
+                'src': dst_g,
+                'caption': {'zh': cap_zh, 'en': cap_en},
+                'alt': {'zh': cap_zh or '作品展示', 'en': cap_en or 'Showcase'},
+            })
+        if new_items:
+            existing_gal = [
+                g for g in (render_data.get('gallery') or [])
+                if isinstance(g, dict) and g.get('src') not in {it['src'] for it in new_items}
+            ]
+            render_data['gallery'] = new_items + existing_gal
+
+    # 3. Logos (copy and optionally wire matching org/school entries with empty logo)
+    if isinstance(uploaded.get('logos'), list):
+        logo_entries: List[Tuple[str, str]] = []
+        for l_item in uploaded['logos']:
+            if not isinstance(l_item, dict):
+                continue
+            l_res = _safe_src(l_item.get('path'), 'logos')
+            if not l_res:
+                continue
+            src_l, dst_l = l_res
+            copy_jobs.append((src_l, dst_l))
+            label = str(l_item.get('label') or '').strip().lower()
+            if label:
+                logo_entries.append((label, dst_l))
+        if logo_entries:
+            exp = dict(render_data.get('experience') or {})
+            exp_items = [dict(it) for it in (exp.get('items') or []) if isinstance(it, dict)]
+            for it in exp_items:
+                if it.get('logo'):
+                    continue
+                org_zh, org_en = bi_pair(it.get('org'))
+                short_zh, short_en = bi_pair(it.get('org_short'))
+                hay = f'{org_zh} {org_en} {short_zh} {short_en}'.lower()
+                for lbl, dst_l in logo_entries:
+                    if lbl in hay:
+                        it['logo'] = dst_l
+                        break
+            exp['items'] = exp_items
+            render_data['experience'] = exp
+
+            about = dict(render_data.get('about') or {})
+            edu_items = [dict(ed) for ed in (about.get('education') or []) if isinstance(ed, dict)]
+            for ed in edu_items:
+                if ed.get('logo'):
+                    continue
+                sch_zh, sch_en = bi_pair(ed.get('school'))
+                hay = f'{sch_zh} {sch_en}'.lower()
+                for lbl, dst_l in logo_entries:
+                    if lbl in hay:
+                        ed['logo'] = dst_l
+                        break
+            about['education'] = edu_items
+            render_data['about'] = about
+
+    return copy_jobs
 
 
 def render_html(
@@ -2973,6 +3468,30 @@ def render_html(
             '</button>'
             '</div>'
             f'<template id="stamp-label-tpl">{render_bi(stamp_val)}</template>'
+        )
+
+    # Scroll Progress Bar
+    scroll_progress_html = (
+        '<div class="scroll-progress-bar" data-scroll-progress aria-hidden="true">'
+        '<span class="scroll-progress-fill"></span>'
+        '</div>'
+        '<div class="scroll-progress-pill" data-scroll-pill aria-hidden="true">0%</div>'
+        if 'scroll-progress' in effects_set else ''
+    )
+
+    # Typewriter Dynamic Tagline
+    typewriter_html = ''
+    if 'typewriter-headline' in effects_set:
+        tw_zh, tw_en = build_typewriter_items(data, effects_cfg)
+        tw_initial = tw_en[0] if default_lang == 'en' else tw_zh[0]
+        typewriter_html = (
+            f'<div class="typewriter-line" data-typewriter '
+            f'data-items-zh="{esc(json.dumps(tw_zh, ensure_ascii=False))}" '
+            f'data-items-en="{esc(json.dumps(tw_en, ensure_ascii=False))}">'
+            f'<span class="typewriter-prefix" aria-hidden="true">›</span>'
+            f'<span class="typewriter-text">{esc(tw_initial)}</span>'
+            f'<span class="typewriter-caret" aria-hidden="true"></span>'
+            f'</div>'
         )
 
     # 1. Hero
@@ -3205,17 +3724,30 @@ def render_html(
 
     # 6. Contact & Footer
     c_links = []
+    has_confetti = 'confetti-contact' in effects_set
     for lk in contact.get('links') or []:
         href = sanitize_url(lk.get('href', ''), allow_relative=True)
         if not href:
             continue
         ext = ' target="_blank" rel="noopener noreferrer"' if href.startswith(('http://', 'https://')) else ''
-        c_links.append(
+        link_html = (
             f'<a class="contact-link" href="{esc(href)}"{ext}>'
             f'<span class="contact-label">{render_bi(lk.get("label"))}</span>'
             f'<span class="contact-val">{render_bi(lk.get("value"))}</span>'
             f'</a>'
         )
+        if has_confetti:
+            val_zh, val_en = bi_pair(lk.get('value') or '')
+            copy_val = val_zh or val_en or href
+            c_links.append(
+                f'<div class="contact-row">{link_html}'
+                f'<button type="button" class="contact-copy-btn" data-copy-value="{esc(copy_val)}" data-confetti-trigger>'
+                f'<span class="lang-zh">复制</span><span class="lang-en">Copy</span>'
+                f'</button></div>'
+            )
+        else:
+            c_links.append(link_html)
+    toast_html = '<div class="copy-toast" id="copy-toast" role="status" aria-live="polite"></div>' if has_confetti else ''
     avail_html = f'<div class="availability-pill">{render_bi(contact.get("availability"))}</div>' if contact.get('availability') else ''
 
     body_classes = [
@@ -3333,6 +3865,7 @@ def render_html(
     </div>
   </header>
   {pull_lamp_html}
+  {scroll_progress_html}
 
   <main>
     <section id="hero" class="hero-section">
@@ -3345,6 +3878,7 @@ def render_html(
             <h2 class="hero-name">{render_bi(hero.get("name"))}</h2>
             <span class="hero-role">{render_bi(hero.get("role"))}</span>
           </div>
+          {typewriter_html}
           <p class="hero-desc">{render_bi(hero.get("summary"))}</p>
           {slot_html}
           <div class="hero-actions">{"".join(hero_actions_html)}</div>
@@ -3379,6 +3913,7 @@ def render_html(
 
   {lightbox_html}
   {stamp_html}
+  {toast_html}
   {cursor_html}
   {js_tag}
 </body>
@@ -3435,9 +3970,11 @@ def main() -> None:
 
     pref_lang = prefs.get('language') if isinstance(prefs.get('language'), dict) else {}
     lang_mode = pref_lang.get('mode') if pref_lang.get('mode') in {'bilingual', 'zh-only', 'en-only'} else 'bilingual'
-    render_data = dict(data)
+    render_data = json.loads(json.dumps(data))
     if pref_lang.get('default_lang') in {'zh', 'en'}:
         render_data['default_lang'] = pref_lang['default_lang']
+
+    copy_jobs = prepare_uploaded_assets(render_data, prefs, args.preferences)
 
     pref_privacy = prefs.get('privacy') if isinstance(prefs.get('privacy'), dict) else {}
     pref_redacts = [str(t).strip() for t in (pref_privacy.get('redact_terms') or []) if isinstance(t, str) and str(t).strip()]
@@ -3445,7 +3982,7 @@ def main() -> None:
     allow_phone = bool(args.allow_phone or pref_privacy.get('allow_phone', False))
 
     passed, findings, checked_count = audit_portfolio(
-        data, args.audit_library, allow_phone=allow_phone, extra_redact_terms=extra_redacts
+        render_data, args.audit_library, allow_phone=allow_phone, extra_redact_terms=extra_redacts
     )
     print_audit_report(passed, findings, args.audit_library, checked_count, extra_redacts)
     if not passed:
@@ -3461,6 +3998,12 @@ def main() -> None:
 
     css = build_css(theme, design_tokens=design_tokens)
     js = build_js()
+
+    assets_root = (args.output.parent if (args.single_file and args.output.suffix.lower() in {'.html', '.htm'}) else args.output)
+    for src_file, dst_rel in copy_jobs:
+        dst_file = assets_root / dst_rel
+        dst_file.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src_file, dst_file)
 
     if args.single_file:
         out_html = args.output / 'index.html' if args.output.suffix.lower() not in {'.html', '.htm'} else args.output

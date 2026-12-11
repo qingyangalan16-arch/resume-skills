@@ -194,16 +194,22 @@
   - `surface_style`：`"minimal"` | `"elevated"` | `"bordered"` | `"brutalist"`（控制卡片边框与阴影质感）。
   - `density`：`"compact"` | `"balanced"` | `"airy"`（控制区段上下留白与卡片内边距）。
   - `layout`：`"editorial"` | `"bento"` | `"zine"` | `"minimal"`（独立于 `theme` 切换版式骨架）。
-- `--preferences <preferences.json>`（CLI 集成）：自动读取 `preference_ui.py` 导出的确认单，应用 `theme_base`（除非 `--theme` 显式覆盖）、深度合并 `design_tokens`、应用 `effects`（除非 `--effects` 显式覆盖）、`language.mode`（`bilingual` / `zh-only` / `en-only`，单语模式自动隐藏 `.lang-switch`）与 `default_lang`、`modules` / `assets` 显隐开关，并将 `privacy.redact_terms` 与 `privacy.allow_phone` 并入安全审计。
+- `--preferences <preferences.json>`（CLI 集成）：自动读取 `preference_ui.py` 导出的确认单，应用 `theme_base`（除非 `--theme` 显式覆盖）、深度合并 `design_tokens`、应用 `effects`（除非 `--effects` 显式覆盖）、`language.mode`（`bilingual` / `zh-only` / `en-only`，单语模式自动隐藏 `.lang-switch`）与 `default_lang`、`modules` / `assets` 显隐开关，并将 `assets.uploaded`（个人肖像、画廊照片与机构 Logo）自动复制至输出目录 `images/uploaded/` 并写入相对路径，同时将 `privacy.redact_terms` 与 `privacy.allow_phone` 并入安全审计。
 - `default_lang`：`"zh"`（页面初始为 `zh-CN`）或 `"en"`（初始为 `en`）。访客切换后会记录在 `localStorage`。
-- `effects`（可选字符串数组）：开启 1–3 个交互特效（命令行 `--effects` 逗号分隔列表可覆盖此值）。可选值：
+- `effects`（可选字符串数组）：开启 1–3 个交互特效（命令行 `--effects` 逗号分隔列表可覆盖此值）。可选值（共 10 种）：
   - `"slot-machine"`：首屏机械老虎机 / 翻牌滚轮展示亮点标签，带「摇一摇 / Spin」按钮。
   - `"custom-cursor"`：桌面端平滑跟随定制圆环光标（悬停作品卡提示 `VIEW`，自动在触屏端与 `prefers-reduced-motion` 下隐藏）。
   - `"pull-lamp"`：右上角物理拉绳拉灯开关，一键切换昼/夜工作室氛围并伴随暖光晕。
   - `"stamp"`：右下角专属印章模式按钮，点击画布/卡片可盖下随机微倾角红印签章，支持一键清空。
   - `"polaroid-gallery"`：将 `gallery` 升级为带相纸白边、微倾角与手写风编号的拍立得互动作品墙。
+  - `"scroll-progress"`：顶部极细阅读进度光带 + 左下角实时滚动百分比胶囊。
+  - `"card-tilt"`：桌面端悬停经历/作品卡片与相框时的 3D 磁吸视差微倾（仅细指针桌面端生效）。
+  - `"magnetic-buttons"`：桌面端 `.btn-primary` / `.btn-secondary` / `.lang-switch` 轻吸附指针与弹性回弹微动效。
+  - `"typewriter-headline"`：首屏动态打字机标语（支持 `effects_config.typewriter_items`，省略时回退至 `hero.role` 与 `hero.ribbon`）。
+  - `"confetti-contact"`：联系区一键复制联系方式 + 品牌色 DOM/CSS 礼花粒子迸发。
 - `effects_config`（可选对象）：用于细粒度定制各交互特效参数：
   - `slot_items`：字符串或双语对象数组（如 `[{"zh": "一线约束建模", "en": "Constraint Modeling"}]`）；省略时自动从 `hero.ribbon`、`skills` 标签与 `hero.role` 抽取填充。同样会经过公网隐私与禁用数字审计。
+  - `typewriter_items`：字符串或双语对象数组，用于 `typewriter-headline` 循环打印；省略时自动使用 `hero.role` 与 `hero.ribbon`。同样会经过公网隐私与禁用数字审计。
   - `stamp_text`：短签章文字（支持字符串或双语对象，如 `"HG · 2026"` 或 `"LIN MING"`）；省略时默认使用 `meta.monogram` 与品牌名组合。同样会经过公网隐私审计。
   - `lamp_default`：`"light"` 或 `"dark"`（`pull-lamp` 的初始昼夜状态；省略时 `studio-noir` 默认为 `"dark"`，其余 4 套主题默认为 `"light"`）。
 - `hero.portrait`：本地相对路径或 `https://` 图片地址；留空 `""` 时自动渲染纯排版几何简标卡片，不会出现破图。

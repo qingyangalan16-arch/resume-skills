@@ -1,6 +1,6 @@
 ---
 name: portfolio-site
-description: 把旧简历（PDF/Word/纯文本）、作品链接与口述，或「经历素材库」里标为 🟢 的公开事实渲染为个性化的中英双语电子简历与作品集网站（纯 Python 标准库零依赖提供交互式设计偏好工作室 preference_ui.py、5 套视觉主题、完整自定义 design_tokens 与 5 种互动特效，内置公网安全审计；亦支持 --audit-only 单独门禁以便 Agent 手工定制独一无二的 HTML/CSS/JS）。支持零前置独立使用，也支持联动 experience-library。Builds a personalized bilingual portfolio & electronic resume site (interactive Design Preference Studio preference_ui.py, 5 themes + custom design_tokens, 5 signature interactive effects, discovery-first workflow, and built-in or --audit-only public-safety auditing).
+description: 把旧简历（PDF/Word/纯文本）、作品链接与口述，或「经历素材库」里标为 🟢 的公开事实渲染为个性化的中英双语电子简历与作品集网站（纯 Python 标准库零依赖提供交互式设计偏好与素材上传工作室 preference_ui.py、5 套视觉主题、完整自定义 design_tokens 与 10 种互动特效，内置公网安全审计；亦支持 --audit-only 单独门禁以便 Agent 手工定制独一无二的 HTML/CSS/JS）。支持零前置独立使用，也支持联动 experience-library。Builds a personalized bilingual portfolio & electronic resume site (interactive Design & Asset Upload Studio preference_ui.py, 5 themes + custom design_tokens, 10 signature interactive effects, discovery-first workflow, and built-in or --audit-only public-safety auditing).
 ---
 
 # 个性化双语电子简历与作品集网站（独立建站 / 联动素材库 / 手工定制三模式）
@@ -25,7 +25,7 @@ description: 把旧简历（PDF/Word/纯文本）、作品链接与口述，或�
    ```bash
    python3 scripts/preference_ui.py <work_dir> --wait-only
    ```
-   用户点击「确认偏好并回传给 AI」后，网页会将完整结果原子写入 `<work_dir>/preferences.json`（含 `theme_base`、自定义 `design_tokens`、`effects`、`custom_effects_note`、`language`、`modules`、`assets`、`privacy`、`reference_urls`、`freeform_notes` 与 `build_mode`）。
+   用户点击「确认偏好并回传给 AI」后，网页会将完整结果原子写入 `<work_dir>/preferences.json`（含 `theme_base`、自定义 `design_tokens`、`effects`、`custom_effects_note`、`language`、`modules`、`assets`（含网页端直接上传并保存至 `<work_dir>/uploads/` 的个人肖像、画廊照片与机构 Logo 清单 `assets.uploaded`）、`privacy`、`reference_urls`、`freeform_notes` 与 `build_mode`）。
 4. **收尾关闭后台服务**：
    ```bash
    python3 scripts/preference_ui.py <work_dir> --shutdown
@@ -49,8 +49,8 @@ description: 把旧简历（PDF/Word/纯文本）、作品链接与口述，或�
    - 确认个人肖像（`portrait`）、画廊图集（`gallery`）、机构或高校 Logo（可由 Agent 自动搜集并保存到本地 `images/logos/`，附 `images/logos/SOURCES.md`；无法获取时留空 `logo` 回退为 `org_short` 文字徽标）。
    - 确认语言形态：中英双语切换（`bilingual`，默认中文或英文）或纯单语（`zh-only` / `en-only`）。
    - 确认开启哪些内容板块：关于与教育、经历时间轴、核心能力矩阵、代表作品、按需 AI 问答、作品画廊及联系页脚。
-3. **互动特效菜单（Signature Interactive Effects — 建议选 1–3 个）**：
-   - `slot-machine`（🎰 老虎机滚轮）、`custom-cursor`（✨ 定制鼠标光标）、`pull-lamp`（🏮 物理拉绳拉灯）、`stamp`（💮 专属印章）、`polaroid-gallery`（🎞️ 拍立得画廊），或用户的其他定制创意。
+3. **互动特效菜单（Signature Interactive Effects — 10 种内置特效，建议选 1–3 个）**：
+   - `slot-machine`（🎰 老虎机滚轮）、`custom-cursor`（✨ 定制鼠标光标）、`pull-lamp`（🏮 物理拉绳拉灯）、`stamp`（💮 专属印章）、`polaroid-gallery`（🎞️ 拍立得画廊）、`scroll-progress`（📊 阅读进度光带）、`card-tilt`（🧊 3D 磁吸微倾卡片）、`magnetic-buttons`（🧲 磁吸按钮微动效）、`typewriter-headline`（⌨️ 打字机动态标语）、`confetti-contact`（🎉 联系彩蛋礼花 + 一键复制），或用户的其他定制创意。
 4. **公网隐私边界**：
    - 确认哪些雇主内部数字、未公开营收/客户/项目代号必须脱敏并写入 `--redact`（或联动 `--audit-library` 拦截）；个人手机号默认不上公网（仅明确授权时加 `--allow-phone`）。
 
@@ -93,10 +93,10 @@ description: 把旧简历（PDF/Word/纯文本）、作品链接与口述，或�
 
 ### 排版、动效与打印特性
 
-- **5 套高辨识度内置风格**：`editorial-warm`、`editorial-sage`、`studio-noir`、`swiss-bento`、`playful-zine`，在配色、字体气质、圆角边框、阴影质感、Bento/Zine 布局上各有鲜明识别度；顶部 `.site-header` 自带磨砂玻璃底栏，滚动时不穿字。
-- **5 种可组合零依赖特效**：`slot-machine`、`custom-cursor`、`pull-lamp`、`stamp`、`polaroid-gallery`，均使用纯原生 CSS/JS 实现，自动适配 `prefers-reduced-motion: reduce` 与触屏设备。
+- **5 套高辨识度内置风格 + 自定义 `design_tokens`**：`editorial-warm`、`editorial-sage`、`studio-noir`、`swiss-bento`、`playful-zine`，并支持任意 6 色 `palette`、字体、圆角、表面质感、密度与版式骨架覆盖；顶部 `.site-header` 通过 `::before` 伪元素实现磨砂玻璃底栏，既防滚动穿字又不遮挡窄屏底部导航。
+- **10 种可组合零依赖特效**：`slot-machine`、`custom-cursor`、`pull-lamp`、`stamp`、`polaroid-gallery`、`scroll-progress`、`card-tilt`、`magnetic-buttons`、`typewriter-headline`、`confetti-contact`，均使用纯原生 CSS/JS 实现，自动适配 `prefers-reduced-motion: reduce` 与触屏设备。
 - **中英文即时切换与字体分离**：右上角切换 `zh-CN` / `en`（即时更新 `document.documentElement.lang`、`document.title` 并持久化到 `localStorage`）。中文模式确保清晰无衬线正文字体可读性；英文展示标题按主题风格匹配衬线或现代几何无衬线字体。
-- **移动端与 `@media print`**：移动端自动将导航切换为底部悬浮胶囊栏并折叠为单栏卡片；浏览器打印或导出 PDF 时自动隐藏导航、语言开关、嵌入框、画廊与全部 5 项互动特效（包括印章、拉绳、滚轮与定制光标），还原为高对比度黑白可打印简历。
+- **移动端与 `@media print`**：移动端自动将导航切换为底部悬浮胶囊栏并折叠为单栏卡片；浏览器打印或导出 PDF 时自动隐藏导航、语言开关、嵌入框、画廊与全部 10 项互动特效（包括印章、拉绳、滚轮、进度条、打字机标语、复制礼花与定制光标），还原为高对比度黑白可打印简历。
 
 ## 工作流程
 
@@ -156,7 +156,7 @@ python3 scripts/render_portfolio.py portfolio.json \
 ## 容易出错的地方
 
 - **跳过 Step 0 直接套默认暖色模板**：导致每位用户的个人主页长相雷同、缺少个人审美与互动记忆点；务必先访谈确定风格、资产与 1–3 个特效。
-- **同时堆满 5 个互动特效**：老虎机 + 印章 + 拉绳 + 定制光标 + 拍立得一起上会喧宾夺主；默认建议精选 **1–3 个**与人物气质契合的特效即可。
+- **同时堆满 10 个互动特效**：过多动效叠加会喧宾夺主；默认建议精选 **1–3 个**与人物气质契合的特效即可。
 - **直接把旧简历全文搬上公网而不脱敏**：独立模式下很容易把旧简历里的手机号、内部营收或估算百分比直接写进 `portfolio.json`；务必在建站前先把雇主内部业绩降级为公开方法，并用 `--redact` 兜底敏感词（手工定制 HTML 路线也应先过 `--audit-only`）。
 - **把 🟡 内部规模约数当成公网事实**：公开网站面向所有人（含前雇主和竞品），雇主实习优先只讲方法、角色与公开口径；联动模式下务必传 `--audit-library` 做全量红线复核。
 - **未经点击就自动加载第三方 AI iframe**：会拖慢首屏加载并触发不必要的第三方网络请求；务必保留 `data-demo-launch` 按需加载机制。

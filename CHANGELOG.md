@@ -4,14 +4,16 @@ All notable changes to `resume-skills` will be documented in this file.
 
 ## Unreleased
 
-### Interactive Design Preference Studio & Custom `design_tokens` (`portfolio-site`)
-- **Zero-Dependency Preference Studio (`portfolio-site/scripts/preference_ui.py`)**:
-  - Added a pure Python 3.9+ standard library CLI & `ThreadingHTTPServer` (`--daemon`, `--wait-only`, `--shutdown`, `--port`, `--no-browser`, `--timeout`, `--export-html`) serving an interactive bilingual **Portfolio Design Preference Studio** with a sticky **Live Mini-Portfolio Preview**.
-  - Supports AI-authored `proposals.json` (with 3 fictional fallback proposals), 5 preset starting points, 6-color palette tuning with live WCAG contrast ratio checks and light/dark inversion, typography/layout/surface/density/radius controls, interactive effect previews (`slot-machine`, `pull-lamp`, `custom-cursor`, `stamp`, `polaroid-gallery`), module/asset/language toggles, privacy redaction chip editor, and round-trip `preferences.json` output.
-- **Custom `design_tokens` & `--preferences` Support (`portfolio-site/scripts/render_portfolio.py`)**:
-  - Added `--preferences <preferences.json>` and direct `design_tokens` support (`palette`, `typography`, `radius`, `surface_style`, `density`, `layout`), automatically computing dark/light surface borders, soft tints, primary button contrast, and `pull-lamp` base scheme.
+### Interactive Design & Asset Upload Studio, 10 Effects & Custom `design_tokens` (`portfolio-site`)
+- **Zero-Dependency Preference & Asset Upload Studio (`portfolio-site/scripts/preference_ui.py`)**:
+  - Added a pure Python 3.9+ standard library CLI & `ThreadingHTTPServer` (`--daemon`, `--wait-only`, `--shutdown`, `--port`, `--no-browser`, `--timeout`, `--export-html`) serving an interactive bilingual **Portfolio Design Preference Studio** with a sticky **Live Mini-Portfolio Preview** and proxy-bypass + sandbox `PermissionError` handling.
+  - Supports AI-authored `proposals.json` (with 3 fictional fallback proposals), 5 preset starting points, 6-color palette tuning with live WCAG contrast ratio checks and light/dark inversion, typography/layout/surface/density/radius controls, interactive previews for all **10 built-in effects**, module/asset/language toggles, privacy redaction chip editor, and round-trip `preferences.json` output.
+  - Added a dedicated **Photo & Visual Asset Upload** section (`POST /api/upload`, `DELETE /api/upload`, `GET /uploads/<slot>/<filename>`, `assets.uploaded`) supporting drag-and-drop portrait, multi-image gallery with bilingual captions, and org/school logos with live mini-preview integration.
+- **10 Built-in Effects, Uploaded Asset Wiring & Custom `design_tokens` (`portfolio-site/scripts/render_portfolio.py`)**:
+  - Expanded `VALID_EFFECTS` from 5 to **10** zero-dependency effects by adding `scroll-progress`, `card-tilt`, `magnetic-buttons`, `typewriter-headline`, and `confetti-contact` (all respecting `prefers-reduced-motion` and hidden in `@media print`).
+  - Added `--preferences <preferences.json>` and direct `design_tokens` support (`palette`, `typography`, `radius`, `surface_style`, `density`, `layout`), automatically computing dark/light surface borders, soft tints, primary button contrast, `pull-lamp` base scheme, and copying `assets.uploaded` into `<out_dir>/images/uploaded/`.
   - Fixed the narrow-viewport (`<=768px`) `#main-nav` occlusion bug by moving `.site-header` `backdrop-filter` onto `.site-header::before`, preventing `.site-header` from trapping `position: fixed` mobile navigation.
-- **Docs & CI**: Updated `portfolio-site/SKILL.md`, `portfolio-site/references/portfolio-schema.md`, `README.md`, and `.github/workflows/ci.yml` with end-to-end round-trip and custom-token assertions.
+- **Docs & CI**: Updated `portfolio-site/SKILL.md`, `portfolio-site/references/portfolio-schema.md`, `README.md`, and `.github/workflows/ci.yml` with end-to-end upload, 10-effect, round-trip, and custom-token assertions.
 
 ## v1.3.0 — 2026-12-07
 

@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import argparse
 import atexit
+import base64
+import binascii
 import hashlib
 import json
 import os
@@ -45,8 +47,30 @@ LOCK_FILE_NAME = '.preference_ui.lock'
 PROPOSALS_FILE_NAME = 'proposals.json'
 PREFERENCES_FILE_NAME = 'preferences.json'
 MAX_BODY_BYTES = 256 * 1024
+MAX_UPLOAD_BODY_BYTES = 12 * 1024 * 1024
+MAX_DECODED_IMAGE_BYTES = 8 * 1024 * 1024
 WAIT_TIMEOUT_DEFAULT = 600
 IDLE_TIMEOUT_DEFAULT = 900
+
+UPLOAD_SLOTS = ('portrait', 'gallery', 'logos')
+MIME_TO_EXT = {
+    'image/png': '.png',
+    'image/jpeg': '.jpg',
+    'image/jpg': '.jpg',
+    'image/webp': '.webp',
+    'image/gif': '.gif',
+    'image/svg+xml': '.svg',
+}
+EXT_TO_MIME = {
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+    '.svg': 'image/svg+xml',
+}
+DATA_URL_RE = re.compile(r'^data:(image/[a-zA-Z0-9+.-]+);base64,([A-Za-z0-9+/=\s]+)$')
+UNSAFE_SVG_RE = re.compile(r'<\s*script\b|javascript\s*:|\bon[a-z]+\s*=', re.I)
 
 VALID_THEMES = (
     'editorial-warm',
@@ -59,7 +83,18 @@ VALID_TYPOGRAPHIES = ('editorial-serif', 'swiss-sans', 'mono-tech', 'zine-displa
 VALID_LAYOUTS = ('editorial', 'bento', 'zine', 'minimal')
 VALID_SURFACES = ('minimal', 'elevated', 'bordered', 'brutalist')
 VALID_DENSITIES = ('compact', 'balanced', 'airy')
-VALID_EFFECTS = ('slot-machine', 'pull-lamp', 'custom-cursor', 'stamp', 'polaroid-gallery')
+VALID_EFFECTS = (
+    'slot-machine',
+    'pull-lamp',
+    'custom-cursor',
+    'stamp',
+    'polaroid-gallery',
+    'scroll-progress',
+    'card-tilt',
+    'magnetic-buttons',
+    'typewriter-headline',
+    'confetti-contact',
+)
 VALID_LANG_MODES = ('bilingual', 'zh-only', 'en-only')
 VALID_DEFAULT_LANGS = ('zh', 'en')
 VALID_BUILD_MODES = ('renderer', 'bespoke')
@@ -584,12 +619,72 @@ def validate_preferences_payload(payload: Any, proposals_sha256: str) -> Dict[st
     assets_in = payload.get('assets')
     if not isinstance(assets_in, dict):
         raise ValueError('assets must be an object')
-    assets: Dict[str, bool] = {}
+    assets: Dict[str, Any] = {}
     for key in ASSET_KEYS:
         val = assets_in.get(key, key == 'auto_fetch_logos')
         if not isinstance(val, bool):
             raise ValueError(f'assets.{key} must be a boolean')
         assets[key] = val
+
+    if 'uploaded' in assets_in and assets_in['uploaded'] is not None:
+        up_in = assets_in['uploaded']
+        if not isinstance(up_in, dict):
+            raise ValueError('assets.uploaded must be an object')
+
+        def _valid_rel(raw_p: Any, slot_name: str) -> str:
+            if not isinstance(raw_p, str):
+                raise ValueError(f'assets.uploaded.{slot_name} path must be a string')
+            clean = raw_p.strip().replace('\\', '/')
+            if not clean:
+                return ''
+            parts = clean.split('/')
+            if '..' in parts or not clean.startswith(f'uploads/{slot_name}/'):
+                raise ValueError(f'Invalid uploaded path for {slot_name}: {clean}')
+            return clean
+
+        portrait_rel = ''
+        if up_in.get('portrait'):
+            portrait_rel = _valid_rel(up_in.get('portrait'), 'portrait')
+
+        gal_out: List[Dict[str, Any]] = []
+        raw_gal = up_in.get('gallery', [])
+        if not isinstance(raw_gal, list):
+            raise ValueError('assets.uploaded.gallery must be an array')
+        for item in raw_gal[:40]:
+            if not isinstance(item, dict):
+                raise ValueError('assets.uploaded.gallery entries must be objects')
+            g_path = _valid_rel(item.get('path'), 'gallery')
+            if not g_path:
+                continue
+            cap_in = item.get('caption') if isinstance(item.get('caption'), dict) else {}
+            gal_out.append({
+                'path': g_path,
+                'caption': {
+                    'zh': str(cap_in.get('zh') or '').strip()[:240],
+                    'en': str(cap_in.get('en') or '').strip()[:240],
+                },
+            })
+
+        logos_out: List[Dict[str, Any]] = []
+        raw_logos = up_in.get('logos', [])
+        if not isinstance(raw_logos, list):
+            raise ValueError('assets.uploaded.logos must be an array')
+        for item in raw_logos[:30]:
+            if not isinstance(item, dict):
+                raise ValueError('assets.uploaded.logos entries must be objects')
+            l_path = _valid_rel(item.get('path'), 'logos')
+            if not l_path:
+                continue
+            logos_out.append({
+                'path': l_path,
+                'label': str(item.get('label') or '').strip()[:120],
+            })
+
+        assets['uploaded'] = {
+            'portrait': portrait_rel,
+            'gallery': gal_out,
+            'logos': logos_out,
+        }
 
     privacy_in = payload.get('privacy')
     if not isinstance(privacy_in, dict):
@@ -674,6 +769,140 @@ def read_confirmed_preferences(work_dir: Path, expected_sha256: Optional[str] = 
     if expected_sha256 and data.get('proposals_sha256') and data.get('proposals_sha256') != expected_sha256:
         return None
     return data
+
+
+def _safe_upload_target(work_dir: Path, rel_path: str) -> Path:
+    clean = rel_path.strip().replace('\\', '/')
+    parts = clean.split('/')
+    if len(parts) != 3 or parts[0] != 'uploads' or parts[1] not in UPLOAD_SLOTS or '..' in parts or not parts[2]:
+        raise ValueError(f'Invalid upload path: {rel_path}')
+    uploads_root = (work_dir / 'uploads').resolve()
+    target = (work_dir / clean).resolve()
+    if uploads_root not in target.parents:
+        raise ValueError(f'Path escapes uploads directory: {rel_path}')
+    return target
+
+
+def save_uploaded_asset(work_dir: Path, slot: str, filename: str, data_url: str) -> Dict[str, str]:
+    if slot not in UPLOAD_SLOTS:
+        raise ValueError(f'slot must be one of {UPLOAD_SLOTS}')
+    if not isinstance(data_url, str):
+        raise ValueError('data_url must be a string')
+    m = DATA_URL_RE.match(data_url.strip())
+    if not m:
+        raise ValueError('Invalid image data_url (expected base64 image data URL)')
+    mime = m.group(1).lower()
+    ext = MIME_TO_EXT.get(mime)
+    if not ext:
+        raise ValueError(f'Unsupported image MIME type: {mime}')
+    try:
+        raw_bytes = base64.b64decode(re.sub(r'\s+', '', m.group(2)), validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError(f'Invalid base64 image data: {exc}') from exc
+    if not raw_bytes or len(raw_bytes) > MAX_DECODED_IMAGE_BYTES:
+        raise ValueError(f'Image size must be between 1 byte and {MAX_DECODED_IMAGE_BYTES // (1024 * 1024)} MiB')
+    if mime == 'image/svg+xml':
+        svg_text = raw_bytes.decode('utf-8', errors='replace')
+        if UNSAFE_SVG_RE.search(svg_text):
+            raise ValueError('SVG contains disallowed script or event-handler content')
+
+    raw_stem = Path(str(filename or 'asset')).stem
+    safe_stem = re.sub(r'[^a-zA-Z0-9_-]+', '-', raw_stem).strip('-_')[:48] or 'asset'
+    unique = f'{int(time.time())}-{os.urandom(3).hex()}'
+    safe_name = f'{safe_stem}-{unique}{ext}'
+
+    slot_dir = (work_dir / 'uploads' / slot).resolve()
+    slot_dir.mkdir(parents=True, exist_ok=True)
+    dst = slot_dir / safe_name
+    tmp = slot_dir / f'.{safe_name}.{os.getpid()}.tmp'
+    try:
+        tmp.write_bytes(raw_bytes)
+        os.replace(tmp, dst)
+    finally:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    rel = f'uploads/{slot}/{safe_name}'
+    return {
+        'status': 'ok',
+        'path': rel,
+        'url': f'/{rel}',
+        'filename': safe_name,
+    }
+
+
+def delete_uploaded_asset(work_dir: Path, rel_path: str) -> bool:
+    target = _safe_upload_target(work_dir, rel_path)
+    if not target.is_file():
+        return False
+    target.unlink(missing_ok=True)
+    return True
+
+
+def scan_uploaded_assets(work_dir: Path, existing_pref: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    prev_up = (
+        (existing_pref or {}).get('assets', {}).get('uploaded', {})
+        if isinstance((existing_pref or {}).get('assets'), dict)
+        else {}
+    )
+    prev_gal_caps = {
+        str(it.get('path')): it.get('caption')
+        for it in (prev_up.get('gallery') or [])
+        if isinstance(it, dict) and it.get('path') and isinstance(it.get('caption'), dict)
+    }
+    prev_logo_labels = {
+        str(it.get('path')): str(it.get('label') or '')
+        for it in (prev_up.get('logos') or [])
+        if isinstance(it, dict) and it.get('path')
+    }
+
+    result: Dict[str, Any] = {'portrait': '', 'gallery': [], 'logos': []}
+    uploads_dir = work_dir / 'uploads'
+    if not uploads_dir.is_dir():
+        return result
+
+    portrait_dir = uploads_dir / 'portrait'
+    if portrait_dir.is_dir():
+        p_files = sorted(
+            [f for f in portrait_dir.iterdir() if f.is_file() and f.suffix.lower() in EXT_TO_MIME and not f.name.startswith('.')],
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        if prev_up.get('portrait') and any(f'uploads/portrait/{f.name}' == prev_up['portrait'] for f in p_files):
+            result['portrait'] = prev_up['portrait']
+        elif p_files:
+            result['portrait'] = f'uploads/portrait/{p_files[0].name}'
+
+    gallery_dir = uploads_dir / 'gallery'
+    if gallery_dir.is_dir():
+        for f in sorted(gallery_dir.iterdir(), key=lambda p: p.name):
+            if not f.is_file() or f.name.startswith('.') or f.suffix.lower() not in EXT_TO_MIME:
+                continue
+            rel = f'uploads/gallery/{f.name}'
+            cap = prev_gal_caps.get(rel) or {'zh': '', 'en': ''}
+            result['gallery'].append({
+                'path': rel,
+                'url': f'/{rel}',
+                'filename': f.name,
+                'caption': {'zh': str(cap.get('zh') or ''), 'en': str(cap.get('en') or '')},
+            })
+
+    logos_dir = uploads_dir / 'logos'
+    if logos_dir.is_dir():
+        for f in sorted(logos_dir.iterdir(), key=lambda p: p.name):
+            if not f.is_file() or f.name.startswith('.') or f.suffix.lower() not in EXT_TO_MIME:
+                continue
+            rel = f'uploads/logos/{f.name}'
+            result['logos'].append({
+                'path': rel,
+                'url': f'/{rel}',
+                'filename': f.name,
+                'label': prev_logo_labels.get(rel, ''),
+            })
+
+    return result
 
 
 def format_pref_summary(pref: Dict[str, Any]) -> str:
@@ -994,7 +1223,8 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
       padding: 3px 8px; border-radius: 6px; background: var(--ui-surface-2); border: 1px solid var(--ui-border);
     }}
 
-    .effects-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 9px; margin-top: 12px; }}
+    .effects-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }}
+    @media (max-width: 640px) {{ .effects-grid {{ grid-template-columns: 1fr; }} }}
     .effect-chip {{
       cursor: pointer;
       border: 1.5px solid var(--ui-border);
@@ -1010,6 +1240,74 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
     .effect-icon {{ font-size: 18px; line-height: 1.2; }}
     .effect-name {{ font-size: 12.5px; font-weight: 700; display: block; }}
     .effect-desc {{ font-size: 11px; color: var(--ui-muted); display: block; margin-top: 2px; }}
+
+    /* Photo & Asset Upload Studio */
+    .upload-slot {{
+      margin-top: 14px;
+      padding: 12px;
+      border: 1px solid var(--ui-border);
+      border-radius: 11px;
+      background: var(--ui-surface-2);
+    }}
+    .upload-slot-head {{
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;
+    }}
+    .upload-slot-title {{ font-size: 13px; font-weight: 700; }}
+    .upload-slot-hint {{ font-size: 11.5px; color: var(--ui-muted); }}
+    .dropzone {{
+      border: 1.5px dashed var(--ui-border-strong);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+      background: var(--ui-surface);
+      cursor: pointer;
+      font-size: 12.5px;
+      color: var(--ui-muted);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }}
+    .dropzone:hover, .dropzone.is-dragover {{
+      border-color: var(--ui-accent);
+      background: var(--ui-accent-soft);
+      color: var(--ui-text);
+    }}
+    .upload-thumb-grid {{
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }}
+    .upload-item-card {{
+      border: 1px solid var(--ui-border);
+      border-radius: 9px;
+      padding: 8px;
+      background: var(--ui-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }}
+    .upload-item-card img {{
+      width: 100%;
+      height: 92px;
+      object-fit: cover;
+      border-radius: 6px;
+      background: #f1f5f9;
+      border: 1px solid var(--ui-border);
+    }}
+    .upload-item-card.is-logo img {{ object-fit: contain; padding: 6px; background: #fff; }}
+    .upload-item-card input[type="text"] {{
+      width: 100%; padding: 4px 7px; border: 1px solid var(--ui-border-strong); border-radius: 6px; font-size: 11.5px;
+    }}
+    .upload-item-foot {{
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--ui-muted);
+    }}
+    .btn-mini-rm {{
+      cursor: pointer; border: 1px solid #fecaca; background: var(--ui-danger-bg); color: var(--ui-danger);
+      border-radius: 6px; padding: 2px 7px; font-size: 11px; font-weight: 600;
+    }}
+    .upload-offline-note {{
+      margin-top: 10px; padding: 8px 11px; border-radius: 8px;
+      background: var(--ui-warn-bg); color: #92400e; font-size: 11.5px; font-weight: 500;
+    }}
 
     .check-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; margin-top: 8px; }}
     .check-item {{
@@ -1172,6 +1470,46 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
       transition: opacity 0.15s;
     }}
     .mini-viewport:hover .mini-cursor-ring {{ opacity: 0.9; }}
+    .mini-scroll-bar {{
+      position: absolute; top: 0; left: 0; right: 0; height: 3px; z-index: 9;
+      background: rgba(148, 163, 184, 0.25); overflow: hidden;
+    }}
+    .mini-scroll-fill {{
+      height: 100%; width: 58%; background: linear-gradient(90deg, var(--pv-accent), var(--pv-accent-2));
+      animation: miniScrollSlide 3.4s ease-in-out infinite alternate;
+    }}
+    @keyframes miniScrollSlide {{ from {{ width: 18%; }} to {{ width: 92%; }} }}
+    .mini-scroll-pill {{
+      position: absolute; left: 10px; bottom: 10px; z-index: 6;
+      padding: 2px 7px; border-radius: 999px; font-size: 9.5px; font-weight: 700;
+      border: 1px solid var(--pv-line); background: var(--pv-surface); color: var(--pv-accent);
+    }}
+    .mini-typewriter {{
+      display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px;
+      padding: 3px 8px; border-radius: var(--pv-btn-radius); border: 1px solid var(--pv-line);
+      background: var(--pv-bg); font-size: 11px; font-weight: 600;
+    }}
+    .mini-tw-caret {{
+      width: 2px; height: 11px; background: var(--pv-accent); display: inline-block;
+      animation: miniCaretBlink 0.9s steps(2, start) infinite;
+    }}
+    @keyframes miniCaretBlink {{ 0%, 49% {{ opacity: 1; }} 50%, 100% {{ opacity: 0; }} }}
+    .mini-confetti-btn {{
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: var(--pv-btn-radius); border: 1px solid var(--pv-line);
+      background: var(--pv-surface); color: var(--pv-text); font-size: 10.5px; font-weight: 600;
+    }}
+    .mini-confetti-dot {{
+      position: absolute; width: 5px; height: 5px; border-radius: 1px; pointer-events: none; z-index: 12;
+      transition: transform 0.55s ease-out, opacity 0.55s ease-out;
+    }}
+    .mini-portrait-img {{
+      width: 100%; height: 112px; object-fit: cover; border-radius: calc(var(--pv-radius) * 0.7);
+      border: 1px solid var(--pv-line); display: block; margin: 6px 0;
+    }}
+    .mini-polaroid-img img {{
+      width: 100%; height: 100%; object-fit: cover; border-radius: 2px; display: block;
+    }}
 
     .preview-meta-bar {{
       padding: 10px 14px;
@@ -1342,11 +1680,58 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
         </div>
       </article>
 
-      <!-- 4. Modules, Assets, Language & Privacy -->
-      <article class="panel-card" data-panel="content">
+      <!-- 4. Photo & Visual Asset Upload -->
+      <article class="panel-card" data-panel="uploads">
         <button type="button" class="panel-head">
           <span class="panel-head-left">
             <span class="step-num">4</span>
+            <span>
+              <span class="panel-title" data-i18n="p_up_title"></span>
+              <span class="panel-desc" data-i18n="p_up_desc"></span>
+            </span>
+          </span>
+          <span class="panel-chev">▼</span>
+        </button>
+        <div class="panel-body">
+          <div id="upload-offline-note" class="upload-offline-note" style="display:none;" data-i18n="up_offline_note"></div>
+
+          <div class="upload-slot">
+            <div class="upload-slot-head">
+              <span class="upload-slot-title" data-i18n="up_portrait_title"></span>
+              <span class="upload-slot-hint" data-i18n="up_portrait_hint"></span>
+            </div>
+            <div class="dropzone" id="dz-portrait" tabindex="0" data-i18n="dz_portrait"></div>
+            <input type="file" id="file-portrait" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+            <div class="upload-thumb-grid" id="list-portrait"></div>
+          </div>
+
+          <div class="upload-slot">
+            <div class="upload-slot-head">
+              <span class="upload-slot-title" data-i18n="up_gallery_title"></span>
+              <span class="upload-slot-hint" data-i18n="up_gallery_hint"></span>
+            </div>
+            <div class="dropzone" id="dz-gallery" tabindex="0" data-i18n="dz_gallery"></div>
+            <input type="file" id="file-gallery" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+            <div class="upload-thumb-grid" id="list-gallery"></div>
+          </div>
+
+          <div class="upload-slot">
+            <div class="upload-slot-head">
+              <span class="upload-slot-title" data-i18n="up_logos_title"></span>
+              <span class="upload-slot-hint" data-i18n="up_logos_hint"></span>
+            </div>
+            <div class="dropzone" id="dz-logos" tabindex="0" data-i18n="dz_logos"></div>
+            <input type="file" id="file-logos" accept="image/svg+xml,image/png,image/jpeg,image/webp" multiple hidden>
+            <div class="upload-thumb-grid" id="list-logos"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 5. Modules, Assets, Language & Privacy -->
+      <article class="panel-card" data-panel="content">
+        <button type="button" class="panel-head">
+          <span class="panel-head-left">
+            <span class="step-num">5</span>
             <span>
               <span class="panel-title" data-i18n="p4_title"></span>
               <span class="panel-desc" data-i18n="p4_desc"></span>
@@ -1385,11 +1770,11 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
         </div>
       </article>
 
-      <!-- 5. References & Build Mode -->
+      <!-- 6. References & Build Mode -->
       <article class="panel-card" data-panel="build">
         <button type="button" class="panel-head">
           <span class="panel-head-left">
-            <span class="step-num">5</span>
+            <span class="step-num">6</span>
             <span>
               <span class="panel-title" data-i18n="p5_title"></span>
               <span class="panel-desc" data-i18n="p5_desc"></span>
@@ -1463,8 +1848,20 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
         p1_desc: '点击任意提案或 5 套预设作为起点，所有 Token 均可继续自由微调',
         p2_title: '视觉基因调音台（Visual DNA & Palette）',
         p2_desc: '6 色调色板 + WCAG 对比度实时检测 + 字体 / 骨架 / 表面 / 圆角',
-        p3_title: '互动特效实验室（Interactive Effects）',
+        p3_title: '互动特效实验室（10 种内置特效）',
         p3_desc: '勾选即可在右侧实时预览体验（建议 1–3 个），也可补充定制动效',
+        p_up_title: '📸 照片与素材上传（Photo & Asset Upload）',
+        p_up_desc: '拖拽或点击上传个人形象照、作品集图集与补充 Logo，右侧预览实时生效',
+        up_offline_note: '当前为离线导出模式：图片可即时在右侧实时预览，但持久化保存到项目目录需在本地启动 preference_ui.py 服务。',
+        up_portrait_title: '1. 个人头像 / 形象照（portrait）',
+        up_portrait_hint: '单张 · JPG / PNG / WebP / GIF',
+        dz_portrait: '拖拽个人照片到此处，或点击浏览文件',
+        up_gallery_title: '2. 作品 / 摄影 / 活动照片（gallery）',
+        up_gallery_hint: '支持多张 · 上传后自动开启画廊板块',
+        dz_gallery: '拖拽多张作品或活动照片到此处，或点击批量选择',
+        up_logos_title: '3. 补充公司 / 高校 Logo（logos，选填）',
+        up_logos_hint: 'SVG / PNG / JPG / WebP · 补充自动抓取',
+        dz_logos: '拖拽机构或高校 Logo 到此处，或点击选择文件',
         p4_title: '内容板块、素材、语言与隐私红线',
         p4_desc: '勾选要保留的网站板块与脱敏词，手机号默认不上公网',
         p5_title: '灵感参考与构建模式',
@@ -1510,8 +1907,20 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
         p1_desc: 'Start from an AI proposal or any of the 5 presets — every token stays editable',
         p2_title: 'Visual DNA & Palette Tuner',
         p2_desc: '6-color palette + live WCAG contrast check + typography, layout, surface & radius',
-        p3_title: 'Interactive Effects Playground',
+        p3_title: 'Interactive Effects Playground (10 Effects)',
         p3_desc: 'Toggle built-in effects (try them live on the right) or describe custom ideas',
+        p_up_title: '📸 Photo & Visual Asset Upload',
+        p_up_desc: 'Drag & drop portrait, gallery photos, or org logos — previews update live on the right',
+        up_offline_note: 'Offline export mode: local images preview immediately, while saving files to disk requires running preference_ui.py server locally.',
+        up_portrait_title: '1. Portrait / Profile Photo (portrait)',
+        up_portrait_hint: 'Single image · JPG / PNG / WebP / GIF',
+        dz_portrait: 'Drop portrait photo here or click to browse',
+        up_gallery_title: '2. Showcase / Gallery Photos (gallery)',
+        up_gallery_hint: 'Multiple images · auto-enables gallery module',
+        dz_gallery: 'Drop multiple project or photography shots here or click to browse',
+        up_logos_title: '3. Company / University Logos (logos, optional)',
+        up_logos_hint: 'SVG / PNG / JPG / WebP · complements auto-fetch',
+        dz_logos: 'Drop org or school logos here or click to browse',
         p4_title: 'Modules, Assets, Language & Privacy',
         p4_desc: 'Choose visible sections, portrait/logo preferences, and redaction terms',
         p5_title: 'References & Build Mode',
@@ -1588,6 +1997,11 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
       {{ id: 'custom-cursor', icon: '✨', zh: '定制光标', en: 'Custom Cursor', desc_zh: '桌面端平滑跟随圆环（自动避让触屏）', desc_en: 'Smooth desktop ring cursor' }},
       {{ id: 'stamp', icon: '💮', zh: '专属印章', en: 'Ink Stamp', desc_zh: '右下角印章按钮，点击卡片盖红印', desc_en: 'Click cards to stamp personal seal' }},
       {{ id: 'polaroid-gallery', icon: '🎞️', zh: '拍立得画廊', en: 'Polaroid Wall', desc_zh: '相纸白边与微倾角互动作品墙', desc_en: 'Tilted white-frame photo wall' }},
+      {{ id: 'scroll-progress', icon: '📊', zh: '阅读进度光带', en: 'Scroll Progress', desc_zh: '顶部极细进度条 + 左下角百分比标', desc_en: 'Top accent bar & scroll % badge' }},
+      {{ id: 'card-tilt', icon: '🧊', zh: '3D 磁吸微倾卡片', en: '3D Card Tilt', desc_zh: '桌面端悬停经历/作品卡片 3D 视差倾斜', desc_en: 'Pointer-driven 3D tilt on cards' }},
+      {{ id: 'magnetic-buttons', icon: '🧲', zh: '磁吸按钮微动效', en: 'Magnetic Buttons', desc_zh: '按钮悬停轻吸附跟随与弹性回弹', desc_en: 'Gentle pointer attraction on CTAs' }},
+      {{ id: 'typewriter-headline', icon: '⌨️', zh: '打字机动态标语', en: 'Typewriter Tagline', desc_zh: '首屏高亮短语循环打字与闪烁光标', desc_en: 'Cycling typed phrases with cursor' }},
+      {{ id: 'confetti-contact', icon: '🎉', zh: '联系彩蛋礼花', en: 'Confetti Contact', desc_zh: '联系方式一键复制提示 + 品牌色礼花', desc_en: 'One-click copy + confetti burst' }},
     ];
     const MODULE_OPTIONS = [
       {{ id: 'about', zh: '关于与教育', en: 'About & Edu' }},
@@ -1613,6 +2027,9 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
 
     function deepClone(obj) {{ return JSON.parse(JSON.stringify(obj)); }}
 
+    const INITIAL_UPLOADED = BOOT.uploaded_assets || {{ portrait: '', gallery: [], logos: [] }};
+    const EXISTING_UPLOADED = EXISTING_PREF?.assets?.uploaded || {{}};
+
     // Initial state from existing_preferences or proposal[0]
     const firstProp = PROPOSALS[0];
     let state = {{
@@ -1628,13 +2045,24 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
       language: deepClone(EXISTING_PREF?.language || {{ mode: 'bilingual', default_lang: PROPOSALS_DATA.lang === 'en' ? 'en' : 'zh' }}),
       modules: deepClone(EXISTING_PREF?.modules || {{
         about: true, experience: true, skills: true, projects: true, ai_qa: true,
-        gallery: Boolean(DETECTED.has_gallery), contact: true
+        gallery: Boolean(DETECTED.has_gallery || (INITIAL_UPLOADED.gallery || []).length), contact: true
       }}),
       assets: deepClone(EXISTING_PREF?.assets || {{
-        use_portrait: Boolean(DETECTED.has_portrait),
+        use_portrait: Boolean(DETECTED.has_portrait || INITIAL_UPLOADED.portrait),
         auto_fetch_logos: true,
-        use_gallery: Boolean(DETECTED.has_gallery)
+        use_gallery: Boolean(DETECTED.has_gallery || (INITIAL_UPLOADED.gallery || []).length)
       }}),
+      uploaded: {{
+        portrait: INITIAL_UPLOADED.portrait || EXISTING_UPLOADED.portrait || '',
+        portraitUrl: (INITIAL_UPLOADED.portrait || EXISTING_UPLOADED.portrait)
+          ? '/' + (INITIAL_UPLOADED.portrait || EXISTING_UPLOADED.portrait) : '',
+        gallery: (INITIAL_UPLOADED.gallery || []).length
+          ? deepClone(INITIAL_UPLOADED.gallery)
+          : (EXISTING_UPLOADED.gallery || []).map(g => ({{ path: g.path, url: '/' + g.path, filename: g.path.split('/').pop(), caption: g.caption || {{ zh: '', en: '' }} }})),
+        logos: (INITIAL_UPLOADED.logos || []).length
+          ? deepClone(INITIAL_UPLOADED.logos)
+          : (EXISTING_UPLOADED.logos || []).map(l => ({{ path: l.path, url: '/' + l.path, filename: l.path.split('/').pop(), label: l.label || '' }})),
+      }},
       privacy: deepClone(EXISTING_PREF?.privacy || {{
         allow_phone: false,
         redact_terms: deepClone(DETECTED.suggested_redact_terms || [])
@@ -1688,6 +2116,24 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
     }}
 
     function buildPayload() {{
+      const assetsPayload = {{
+        use_portrait: Boolean(state.assets.use_portrait),
+        auto_fetch_logos: Boolean(state.assets.auto_fetch_logos),
+        use_gallery: Boolean(state.assets.use_gallery),
+      }};
+      if (!IS_OFFLINE) {{
+        assetsPayload.uploaded = {{
+          portrait: state.uploaded.portrait || '',
+          gallery: (state.uploaded.gallery || []).filter(g => g.path).map(g => ({{
+            path: g.path,
+            caption: {{ zh: (g.caption?.zh || '').trim(), en: (g.caption?.en || '').trim() }},
+          }})),
+          logos: (state.uploaded.logos || []).filter(l => l.path).map(l => ({{
+            path: l.path,
+            label: (l.label || '').trim(),
+          }})),
+        }};
+      }}
       return {{
         selected_proposal_id: state.selected_proposal_id,
         theme_base: state.theme_base,
@@ -1696,7 +2142,7 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
         custom_effects_note: state.custom_effects_note.trim(),
         language: deepClone(state.language),
         modules: deepClone(state.modules),
-        assets: deepClone(state.assets),
+        assets: assetsPayload,
         privacy: {{
           allow_phone: Boolean(state.privacy.allow_phone),
           redact_terms: [...state.privacy.redact_terms],
@@ -1942,6 +2388,180 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
       document.getElementById('custom-effects-note').value = state.custom_effects_note;
     }}
 
+    function fileToDataUrl(file) {{
+      return new Promise((resolve, reject) => {{
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Failed to read file'));
+        reader.readAsDataURL(file);
+      }});
+    }}
+
+    async function handleUploadFiles(slot, fileList) {{
+      const files = [...(fileList || [])];
+      if (!files.length) return;
+      const eb = document.getElementById('error-banner');
+      eb.classList.remove('is-visible');
+      for (const file of files) {{
+        try {{
+          const dataUrl = await fileToDataUrl(file);
+          if (IS_OFFLINE) {{
+            if (slot === 'portrait') {{
+              state.uploaded.portrait = '';
+              state.uploaded.portraitUrl = dataUrl;
+              state.assets.use_portrait = true;
+            }} else if (slot === 'gallery') {{
+              state.uploaded.gallery.push({{ path: '', url: dataUrl, filename: file.name, caption: {{ zh: '', en: '' }} }});
+              state.modules.gallery = true;
+              state.assets.use_gallery = true;
+            }} else if (slot === 'logos') {{
+              state.uploaded.logos.push({{ path: '', url: dataUrl, filename: file.name, label: file.name.replace(/\\.[^.]+$/, '') }});
+            }}
+            continue;
+          }}
+          const resp = await fetch('/api/upload', {{
+            method: 'POST',
+            headers: {{ 'Content-Type': 'application/json' }},
+            body: JSON.stringify({{ slot, filename: file.name, data_url: dataUrl }}),
+          }});
+          const res = await resp.json();
+          if (!resp.ok || res.status !== 'ok') {{
+            throw new Error(res.error || 'Upload failed');
+          }}
+          if (slot === 'portrait') {{
+            if (state.uploaded.portrait && state.uploaded.portrait !== res.path) {{
+              fetch('/api/upload?path=' + encodeURIComponent(state.uploaded.portrait), {{ method: 'DELETE' }}).catch(() => {{}});
+            }}
+            state.uploaded.portrait = res.path;
+            state.uploaded.portraitUrl = res.url;
+            state.assets.use_portrait = true;
+          }} else if (slot === 'gallery') {{
+            state.uploaded.gallery.push({{ path: res.path, url: res.url, filename: res.filename, caption: {{ zh: '', en: '' }} }});
+            state.modules.gallery = true;
+            state.assets.use_gallery = true;
+          }} else if (slot === 'logos') {{
+            state.uploaded.logos.push({{ path: res.path, url: res.url, filename: res.filename, label: file.name.replace(/\\.[^.]+$/, '') }});
+          }}
+        }} catch (err) {{
+          eb.textContent = String(err.message || err);
+          eb.classList.add('is-visible');
+        }}
+      }}
+      renderAll();
+    }}
+
+    async function removeUploadedItem(slot, idx) {{
+      let targetPath = '';
+      if (slot === 'portrait') {{
+        targetPath = state.uploaded.portrait;
+        state.uploaded.portrait = '';
+        state.uploaded.portraitUrl = '';
+      }} else if (slot === 'gallery') {{
+        targetPath = state.uploaded.gallery[idx]?.path || '';
+        state.uploaded.gallery.splice(idx, 1);
+      }} else if (slot === 'logos') {{
+        targetPath = state.uploaded.logos[idx]?.path || '';
+        state.uploaded.logos.splice(idx, 1);
+      }}
+      if (!IS_OFFLINE && targetPath) {{
+        fetch('/api/upload?path=' + encodeURIComponent(targetPath), {{ method: 'DELETE' }}).catch(() => {{}});
+      }}
+      renderAll();
+    }}
+
+    function renderUploads() {{
+      document.getElementById('upload-offline-note').style.display = IS_OFFLINE ? 'block' : 'none';
+
+      const pList = document.getElementById('list-portrait');
+      pList.replaceChildren();
+      if (state.uploaded.portraitUrl) {{
+        const card = document.createElement('div');
+        card.className = 'upload-item-card';
+        const img = document.createElement('img');
+        img.src = state.uploaded.portraitUrl;
+        img.alt = 'Portrait';
+        const foot = document.createElement('div');
+        foot.className = 'upload-item-foot';
+        const nm = document.createElement('span');
+        nm.textContent = (state.uploaded.portrait || 'portrait').split('/').pop();
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'btn-mini-rm';
+        rm.textContent = state.uiLang === 'en' ? 'Remove' : '移除';
+        rm.addEventListener('click', () => removeUploadedItem('portrait', 0));
+        foot.append(nm, rm);
+        card.append(img, foot);
+        pList.appendChild(card);
+      }}
+
+      const gList = document.getElementById('list-gallery');
+      gList.replaceChildren();
+      state.uploaded.gallery.forEach((item, idx) => {{
+        const card = document.createElement('div');
+        card.className = 'upload-item-card';
+        const img = document.createElement('img');
+        img.src = item.url;
+        img.alt = item.filename || 'Gallery';
+        const capZh = document.createElement('input');
+        capZh.type = 'text';
+        capZh.placeholder = state.uiLang === 'en' ? 'Caption (ZH)' : '中文图注';
+        capZh.value = item.caption?.zh || '';
+        capZh.addEventListener('input', () => {{
+          item.caption = item.caption || {{ zh: '', en: '' }};
+          item.caption.zh = capZh.value;
+          renderContrastAndPreview();
+        }});
+        const capEn = document.createElement('input');
+        capEn.type = 'text';
+        capEn.placeholder = state.uiLang === 'en' ? 'Caption (EN)' : '英文图注';
+        capEn.value = item.caption?.en || '';
+        capEn.addEventListener('input', () => {{
+          item.caption = item.caption || {{ zh: '', en: '' }};
+          item.caption.en = capEn.value;
+          renderContrastAndPreview();
+        }});
+        const foot = document.createElement('div');
+        foot.className = 'upload-item-foot';
+        const nm = document.createElement('span');
+        nm.textContent = '#' + String(idx + 1).padStart(2, '0');
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'btn-mini-rm';
+        rm.textContent = state.uiLang === 'en' ? 'Remove' : '删除';
+        rm.addEventListener('click', () => removeUploadedItem('gallery', idx));
+        foot.append(nm, rm);
+        card.append(img, capZh, capEn, foot);
+        gList.appendChild(card);
+      }});
+
+      const lList = document.getElementById('list-logos');
+      lList.replaceChildren();
+      state.uploaded.logos.forEach((item, idx) => {{
+        const card = document.createElement('div');
+        card.className = 'upload-item-card is-logo';
+        const img = document.createElement('img');
+        img.src = item.url;
+        img.alt = item.label || 'Logo';
+        const lblIn = document.createElement('input');
+        lblIn.type = 'text';
+        lblIn.placeholder = state.uiLang === 'en' ? 'Org / School name' : '机构 / 高校名称';
+        lblIn.value = item.label || '';
+        lblIn.addEventListener('input', () => {{ item.label = lblIn.value; }});
+        const foot = document.createElement('div');
+        foot.className = 'upload-item-foot';
+        const nm = document.createElement('span');
+        nm.textContent = (item.filename || 'logo').slice(0, 14);
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'btn-mini-rm';
+        rm.textContent = state.uiLang === 'en' ? 'Remove' : '删除';
+        rm.addEventListener('click', () => removeUploadedItem('logos', idx));
+        foot.append(nm, rm);
+        card.append(img, lblIn, foot);
+        lList.appendChild(card);
+      }});
+    }}
+
     function renderContentAndPrivacy() {{
       renderSegmented('lang-mode-grid', [
         {{ id: 'bilingual', zh: '中英双语切换', en: 'Bilingual Toggle' }},
@@ -2057,7 +2677,9 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
     }}
 
     let slotIdx = 0;
+    let pvTypeTimer = 0;
     function renderContrastAndPreview() {{
+      window.clearTimeout(pvTypeTimer);
       const pal = state.design_tokens.palette;
       const ratio = contrastRatio(pal.text, pal.background);
       const badge = document.getElementById('wcag-badge');
@@ -2111,6 +2733,19 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
       const L = state.language.mode === 'zh-only' ? 'zh' : state.language.mode === 'en-only' ? 'en' : state.pvLang;
 
       vp.replaceChildren();
+
+      // Scroll progress preview bar
+      if (state.effects.includes('scroll-progress')) {{
+        const spBar = document.createElement('div');
+        spBar.className = 'mini-scroll-bar';
+        const spFill = document.createElement('div');
+        spFill.className = 'mini-scroll-fill';
+        spBar.appendChild(spFill);
+        const spPill = document.createElement('div');
+        spPill.className = 'mini-scroll-pill';
+        spPill.textContent = '58%';
+        vp.append(spBar, spPill);
+      }}
 
       // Nav
       const nav = document.createElement('div');
@@ -2179,6 +2814,43 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
 
       heroCard.append(ey, hl, sub);
 
+      // Typewriter dynamic tagline preview
+      if (state.effects.includes('typewriter-headline')) {{
+        const twPhrases = [
+          biText(CANDIDATE.role, L) || 'Product & Analytics',
+          ...(CANDIDATE.orgs || []).slice(0, 2).map(o => biText(o, L)),
+        ].filter(Boolean);
+        const tw = document.createElement('div');
+        tw.className = 'mini-typewriter';
+        const twPrefix = document.createElement('span');
+        twPrefix.style.color = 'var(--pv-accent)';
+        twPrefix.textContent = '›';
+        const twSpan = document.createElement('span');
+        twSpan.textContent = twPhrases[0] || 'Portfolio';
+        const twCaret = document.createElement('span');
+        twCaret.className = 'mini-tw-caret';
+        tw.append(twPrefix, twSpan, twCaret);
+        heroCard.appendChild(tw);
+
+        let pIdx = 0, cIdx = 0, del = false;
+        const tickTw = () => {{
+          if (!twSpan.isConnected) return;
+          const phrase = twPhrases[pIdx % twPhrases.length] || '';
+          if (!del) {{
+            cIdx = Math.min(phrase.length, cIdx + 1);
+            twSpan.textContent = phrase.slice(0, cIdx);
+            if (cIdx >= phrase.length) {{ del = true; pvTypeTimer = window.setTimeout(tickTw, 1200); return; }}
+            pvTypeTimer = window.setTimeout(tickTw, 65);
+          }} else {{
+            cIdx = Math.max(0, cIdx - 1);
+            twSpan.textContent = phrase.slice(0, cIdx);
+            if (cIdx <= 0) {{ del = false; pIdx = (pIdx + 1) % twPhrases.length; pvTypeTimer = window.setTimeout(tickTw, 250); return; }}
+            pvTypeTimer = window.setTimeout(tickTw, 35);
+          }}
+        }};
+        pvTypeTimer = window.setTimeout(tickTw, 400);
+      }}
+
       // Slot machine widget
       if (state.effects.includes('slot-machine')) {{
         const items = (CANDIDATE.orgs || ['Product', 'Analytics', 'Prototype']).map(o => biText(o, L));
@@ -2211,6 +2883,48 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
       b2.className = 'mini-btn sec';
       b2.textContent = L === 'en' ? 'Projects' : '代表作品';
       cta.append(b1, b2);
+      if (state.effects.includes('confetti-contact')) {{
+        const cBtn = document.createElement('button');
+        cBtn.type = 'button';
+        cBtn.className = 'mini-confetti-btn';
+        cBtn.textContent = L === 'en' ? '🎉 Copy Email' : '🎉 复制邮箱';
+        cBtn.addEventListener('click', e => {{
+          e.stopPropagation();
+          const rect = vp.getBoundingClientRect();
+          const bRect = cBtn.getBoundingClientRect();
+          const ox = bRect.left - rect.left + bRect.width / 2;
+          const oy = bRect.top - rect.top + bRect.height / 2;
+          const colors = [acc, pal.accent_secondary, '#facc15', '#34d399'];
+          for (let i = 0; i < 12; i++) {{
+            const dot = document.createElement('span');
+            dot.className = 'mini-confetti-dot';
+            dot.style.background = colors[i % colors.length];
+            dot.style.left = ox + 'px';
+            dot.style.top = oy + 'px';
+            vp.appendChild(dot);
+            const ang = (Math.PI * 2 * i) / 12;
+            const d = 22 + Math.random() * 26;
+            requestAnimationFrame(() => {{
+              dot.style.transform = `translate(${{(Math.cos(ang)*d).toFixed(1)}}px, ${{(Math.sin(ang)*d - 8).toFixed(1)}}px) rotate(120deg)`;
+              dot.style.opacity = '0';
+            }});
+            window.setTimeout(() => dot.remove(), 600);
+          }}
+        }});
+        cta.appendChild(cBtn);
+      }}
+      if (state.effects.includes('magnetic-buttons')) {{
+        [b1, b2].forEach(btn => {{
+          btn.style.transition = 'transform 0.2s cubic-bezier(0.22,1,0.36,1)';
+          btn.addEventListener('mousemove', e => {{
+            const r = btn.getBoundingClientRect();
+            const dx = ((e.clientX - r.left) / r.width - 0.5) * 8;
+            const dy = ((e.clientY - r.top) / r.height - 0.5) * 6;
+            btn.style.transform = `translate(${{dx.toFixed(1)}}px, ${{dy.toFixed(1)}}px)`;
+          }});
+          btn.addEventListener('mouseleave', () => {{ btn.style.transform = ''; }});
+        }});
+      }}
       heroCard.appendChild(cta);
 
       const stats = document.createElement('div');
@@ -2236,11 +2950,19 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
         const rk = document.createElement('div');
         rk.className = 'mini-eyebrow';
         rk.textContent = state.assets.use_portrait ? (L === 'en' ? 'PORTRAIT' : '个人肖像') : 'MONOGRAM';
-        const glyph = document.createElement('div');
-        glyph.className = 'mini-glyph';
-        glyph.style.fontFamily = typoMap[state.design_tokens.typography];
-        const nm = biText(CANDIDATE.name, 'en') || 'LM';
-        glyph.textContent = state.assets.use_portrait ? '🖼️' : nm.split(/\\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+        let visualEl;
+        if (state.assets.use_portrait && state.uploaded.portraitUrl) {{
+          visualEl = document.createElement('img');
+          visualEl.className = 'mini-portrait-img';
+          visualEl.src = state.uploaded.portraitUrl;
+          visualEl.alt = biText(CANDIDATE.name, L) || 'Portrait';
+        }} else {{
+          visualEl = document.createElement('div');
+          visualEl.className = 'mini-glyph';
+          visualEl.style.fontFamily = typoMap[state.design_tokens.typography];
+          const nm = biText(CANDIDATE.name, 'en') || 'LM';
+          visualEl.textContent = state.assets.use_portrait ? '🖼️' : nm.split(/\\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+        }}
         const orgs = document.createElement('div');
         orgs.className = 'mini-orgs';
         (CANDIDATE.orgs || []).slice(0, 3).forEach(o => {{
@@ -2249,25 +2971,63 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
           op.textContent = biText(o, L);
           orgs.appendChild(op);
         }});
-        rightCard.append(rk, glyph, orgs);
+        rightCard.append(rk, visualEl, orgs);
+        if (state.effects.includes('card-tilt')) {{
+          rightCard.style.transition = 'transform 0.2s ease';
+          rightCard.addEventListener('mousemove', e => {{
+            const r = rightCard.getBoundingClientRect();
+            const rx = ((e.clientX - r.left) / r.width - 0.5) * 8;
+            const ry = ((e.clientY - r.top) / r.height - 0.5) * -8;
+            rightCard.style.transform = `perspective(500px) rotateX(${{ry.toFixed(1)}}deg) rotateY(${{rx.toFixed(1)}}deg)`;
+          }});
+          rightCard.addEventListener('mouseleave', () => {{ rightCard.style.transform = ''; }});
+        }}
         heroGrid.appendChild(rightCard);
+      }}
+      if (state.effects.includes('card-tilt')) {{
+        heroCard.style.transition = 'transform 0.2s ease';
+        heroCard.addEventListener('mousemove', e => {{
+          const r = heroCard.getBoundingClientRect();
+          const rx = ((e.clientX - r.left) / r.width - 0.5) * 6;
+          const ry = ((e.clientY - r.top) / r.height - 0.5) * -6;
+          heroCard.style.transform = `perspective(600px) rotateX(${{ry.toFixed(1)}}deg) rotateY(${{rx.toFixed(1)}}deg)`;
+        }});
+        heroCard.addEventListener('mouseleave', () => {{ heroCard.style.transform = ''; }});
       }}
       content.appendChild(heroGrid);
 
-      // Polaroid preview
+      // Polaroid / Gallery preview (uses real uploaded photos if available)
       if (state.effects.includes('polaroid-gallery') || (state.modules.gallery && state.assets.use_gallery)) {{
         const pWrap = document.createElement('div');
         pWrap.className = 'mini-polaroids';
-        ['01 · Fieldwork', '02 · Prototype', '03 · Showcase'].forEach(cap => {{
-          const item = document.createElement('div');
-          item.className = 'mini-polaroid';
-          const im = document.createElement('div');
-          im.className = 'mini-polaroid-img';
-          const cp = document.createElement('div');
-          cp.textContent = cap;
-          item.append(im, cp);
-          pWrap.appendChild(item);
-        }});
+        const realGallery = state.uploaded.gallery || [];
+        if (realGallery.length) {{
+          realGallery.slice(0, 3).forEach((g, idx) => {{
+            const item = document.createElement('div');
+            item.className = 'mini-polaroid';
+            const im = document.createElement('div');
+            im.className = 'mini-polaroid-img';
+            const imgEl = document.createElement('img');
+            imgEl.src = g.url;
+            imgEl.alt = g.filename || 'Gallery';
+            im.appendChild(imgEl);
+            const cp = document.createElement('div');
+            cp.textContent = biText(g.caption, L) || ('0' + (idx + 1));
+            item.append(im, cp);
+            pWrap.appendChild(item);
+          }});
+        }} else {{
+          ['01 · Fieldwork', '02 · Prototype', '03 · Showcase'].forEach(cap => {{
+            const item = document.createElement('div');
+            item.className = 'mini-polaroid';
+            const im = document.createElement('div');
+            im.className = 'mini-polaroid-img';
+            const cp = document.createElement('div');
+            cp.textContent = cap;
+            item.append(im, cp);
+            pWrap.appendChild(item);
+          }});
+        }}
         content.appendChild(pWrap);
       }}
 
@@ -2396,11 +3156,36 @@ def build_studio_html(bootstrap: Dict[str, Any], offline_mode: bool = False) -> 
       renderProposalsAndPresets();
       renderPaletteAndTokens();
       renderEffects();
+      renderUploads();
       renderContentAndPrivacy();
       renderBuildAndRefs();
       renderContrastAndPreview();
       renderActionBar();
     }}
+
+    function bindDropzone(dzId, inputId, slot) {{
+      const dz = document.getElementById(dzId);
+      const inp = document.getElementById(inputId);
+      if (!dz || !inp) return;
+      dz.addEventListener('click', () => inp.click());
+      dz.addEventListener('keydown', e => {{
+        if (e.key === 'Enter' || e.key === ' ') {{ e.preventDefault(); inp.click(); }}
+      }});
+      inp.addEventListener('change', () => {{
+        handleUploadFiles(slot, inp.files);
+        inp.value = '';
+      }});
+      dz.addEventListener('dragover', e => {{ e.preventDefault(); dz.classList.add('is-dragover'); }});
+      dz.addEventListener('dragleave', () => dz.classList.remove('is-dragover'));
+      dz.addEventListener('drop', e => {{
+        e.preventDefault();
+        dz.classList.remove('is-dragover');
+        handleUploadFiles(slot, e.dataTransfer?.files);
+      }});
+    }}
+    bindDropzone('dz-portrait', 'file-portrait', 'portrait');
+    bindDropzone('dz-gallery', 'file-gallery', 'gallery');
+    bindDropzone('dz-logos', 'file-logos', 'logos');
 
     // Bind persistent inputs
     document.querySelectorAll('.panel-head').forEach(head => {{
@@ -2578,13 +3363,41 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 self._send_json(400, {'error': str(exc)})
                 return
+            existing_pref = read_confirmed_preferences(self.server.work_dir, expected_sha256=sha)
             self._send_json(200, {
                 'proposals_data': proposals_data,
                 'has_proposals_file': has_file,
                 'proposals_sha256': sha,
                 'presets': PRESETS,
-                'existing_preferences': read_confirmed_preferences(self.server.work_dir, expected_sha256=sha),
+                'existing_preferences': existing_pref,
+                'uploaded_assets': scan_uploaded_assets(self.server.work_dir, existing_pref),
             })
+            return
+
+        if path.startswith('/uploads/'):
+            rel_path = urllib.parse.unquote(path.lstrip('/'))
+            try:
+                target = _safe_upload_target(self.server.work_dir, rel_path)
+            except ValueError:
+                self._send_json(403, {'error': 'Invalid upload path'})
+                return
+            if not target.is_file():
+                self._send_json(404, {'error': 'Uploaded file not found'})
+                return
+            mime = EXT_TO_MIME.get(target.suffix.lower())
+            if not mime:
+                self._send_json(403, {'error': 'Unsupported file type'})
+                return
+            data = target.read_bytes()
+            self.send_response(200)
+            self.send_header('Content-Type', mime)
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            if mime == 'image/svg+xml':
+                self.send_header('Content-Security-Policy', 'sandbox')
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
             return
 
         if path == '/' or path == '/index.html':
@@ -2593,17 +3406,35 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 self._send_html(500, f'<h1>Invalid proposals.json</h1><pre>{exc}</pre>')
                 return
+            existing_pref = read_confirmed_preferences(self.server.work_dir, expected_sha256=sha)
             bootstrap = {
                 'proposals_data': proposals_data,
                 'has_proposals_file': has_file,
                 'proposals_sha256': sha,
                 'presets': PRESETS,
-                'existing_preferences': read_confirmed_preferences(self.server.work_dir, expected_sha256=sha),
+                'existing_preferences': existing_pref,
+                'uploaded_assets': scan_uploaded_assets(self.server.work_dir, existing_pref),
             }
             self._send_html(200, build_studio_html(bootstrap, offline_mode=False))
             return
 
         self._send_json(404, {'error': 'Not found'})
+
+    def do_DELETE(self) -> None:
+        if not self._check_host_origin():
+            return
+        parsed = urllib.parse.urlsplit(self.path)
+        if parsed.path != '/api/upload':
+            self._send_json(404, {'error': 'Not found'})
+            return
+        qs = urllib.parse.parse_qs(parsed.query)
+        rel_path = (qs.get('path') or [''])[0]
+        try:
+            deleted = delete_uploaded_asset(self.server.work_dir, rel_path)
+        except ValueError as exc:
+            self._send_json(400, {'error': str(exc)})
+            return
+        self._send_json(200, {'status': 'ok', 'deleted': deleted})
 
     def do_POST(self) -> None:
         if not self._check_host_origin():
@@ -2611,6 +3442,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlsplit(self.path)
         path = parsed.path
 
+        max_allowed = MAX_UPLOAD_BODY_BYTES if path == '/api/upload' else MAX_BODY_BYTES
         raw_len = self.headers.get('Content-Length')
         if raw_len is not None:
             try:
@@ -2618,12 +3450,49 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             except ValueError:
                 self._send_json(400, {'error': 'Invalid Content-Length'})
                 return
-            if length < 0 or length > MAX_BODY_BYTES:
-                self._send_json(413, {'error': f'Payload exceeds {MAX_BODY_BYTES} bytes'})
+            if length < 0 or length > max_allowed:
+                self._send_json(413, {'error': f'Payload exceeds {max_allowed} bytes'})
                 return
             raw_body = self.rfile.read(length)
         else:
             raw_body = b''
+
+        if path == '/api/upload':
+            try:
+                payload = json.loads(raw_body.decode('utf-8'))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                self._send_json(400, {'error': f'Invalid JSON body: {exc}'})
+                return
+            if not isinstance(payload, dict):
+                self._send_json(400, {'error': 'Payload must be an object'})
+                return
+            try:
+                res = save_uploaded_asset(
+                    self.server.work_dir,
+                    str(payload.get('slot') or '').strip(),
+                    str(payload.get('filename') or 'asset'),
+                    str(payload.get('data_url') or ''),
+                )
+            except ValueError as exc:
+                self._send_json(400, {'error': str(exc)})
+                return
+            self._send_json(200, res)
+            return
+
+        if path == '/api/upload/delete':
+            try:
+                payload = json.loads(raw_body.decode('utf-8'))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                self._send_json(400, {'error': f'Invalid JSON body: {exc}'})
+                return
+            rel_path = str(payload.get('path') or '') if isinstance(payload, dict) else ''
+            try:
+                deleted = delete_uploaded_asset(self.server.work_dir, rel_path)
+            except ValueError as exc:
+                self._send_json(400, {'error': str(exc)})
+                return
+            self._send_json(200, {'status': 'ok', 'deleted': deleted})
+            return
 
         if path == '/api/shutdown':
             self._send_json(200, {'status': 'ok'})

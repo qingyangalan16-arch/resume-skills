@@ -32,12 +32,20 @@ import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import docx
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
-from docx.opc.constants import RELATIONSHIP_TYPE as RT
-from docx.oxml import OxmlElement, parse_xml
-from docx.oxml.ns import nsdecls, qn
-from docx.shared import Cm, Emu, Pt
+try:
+    import docx
+    from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
+    from docx.opc.constants import RELATIONSHIP_TYPE as RT
+    from docx.oxml import OxmlElement, parse_xml
+    from docx.oxml.ns import nsdecls, qn
+    from docx.shared import Cm, Emu, Pt
+except ImportError:
+    print(
+        '缺少依赖 python-docx，请先运行: pip install -r requirements.txt '
+        '(Missing dependency python-docx; run: pip install -r requirements.txt)',
+        file=sys.stderr,
+    )
+    sys.exit(2)
 
 # 密度预设（对齐经典中文单页投行/咨询版式：段内紧行距、段间大呼吸感、正文五号/小五）
 DENSITY_PRESETS = {

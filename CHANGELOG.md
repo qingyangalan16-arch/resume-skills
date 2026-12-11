@@ -2,6 +2,54 @@
 
 All notable changes to `resume-skills` will be documented in this file.
 
+## Unreleased
+
+### Interactive Design & Asset Upload Studio, 10 Effects & Custom `design_tokens` (`portfolio-site`)
+- **Zero-Dependency Preference & Asset Upload Studio (`portfolio-site/scripts/preference_ui.py`)**:
+  - Added a pure Python 3.9+ standard library CLI & `ThreadingHTTPServer` (`--daemon`, `--wait-only`, `--shutdown`, `--port`, `--no-browser`, `--timeout`, `--export-html`) serving an interactive bilingual **Portfolio Design Preference Studio** with a sticky **Live Mini-Portfolio Preview** and proxy-bypass + sandbox `PermissionError` handling.
+  - Supports AI-authored `proposals.json` (with 3 fictional fallback proposals), 5 preset starting points, 6-color palette tuning with live WCAG contrast ratio checks and light/dark inversion, typography/layout/surface/density/radius controls, interactive previews for all **10 built-in effects**, module/asset/language toggles, privacy redaction chip editor, and round-trip `preferences.json` output.
+  - Added a dedicated **Photo & Visual Asset Upload** section (`POST /api/upload`, `DELETE /api/upload`, `GET /uploads/<slot>/<filename>`, `assets.uploaded`) supporting drag-and-drop portrait, multi-image gallery with bilingual captions, and org/school logos with live mini-preview integration.
+- **10 Built-in Effects, Uploaded Asset Wiring & Custom `design_tokens` (`portfolio-site/scripts/render_portfolio.py`)**:
+  - Expanded `VALID_EFFECTS` from 5 to **10** zero-dependency effects by adding `scroll-progress`, `card-tilt`, `magnetic-buttons`, `typewriter-headline`, and `confetti-contact` (all respecting `prefers-reduced-motion` and hidden in `@media print`).
+  - Added `--preferences <preferences.json>` and direct `design_tokens` support (`palette`, `typography`, `radius`, `surface_style`, `density`, `layout`), automatically computing dark/light surface borders, soft tints, primary button contrast, `pull-lamp` base scheme, and copying `assets.uploaded` into `<out_dir>/images/uploaded/`.
+  - Fixed the narrow-viewport (`<=768px`) `#main-nav` occlusion bug by moving `.site-header` `backdrop-filter` onto `.site-header::before`, preventing `.site-header` from trapping `position: fixed` mobile navigation.
+- **Docs & CI**: Updated `portfolio-site/SKILL.md`, `portfolio-site/references/portfolio-schema.md`, `README.md`, and `.github/workflows/ci.yml` with end-to-end upload, 10-effect, round-trip, and custom-token assertions.
+
+## v1.3.0 — 2026-12-07
+
+### Bespoke Portfolio Themes, Interactive Effects & Discovery Workflow (`portfolio-site`)
+- **Creative Discovery Brief (`portfolio-site/SKILL.md`)**:
+  - Added mandatory **Step 0 (4-dimension Creative Discovery Brief)** covering Aesthetic Direction, Assets & Modules, Signature Interactive Effects (1–3 picks), and Public Privacy Boundaries before drafting `portfolio.json` or generating HTML.
+  - Added `--audit-only` workflow guidance so Agents can hand-craft bespoke HTML/CSS/JS while still enforcing the deterministic privacy and banned-number gate.
+- **5 Distinct Visual Themes & 5 Composable Interactive Effects (`render_portfolio.py`, `references/portfolio-schema.md`)**:
+  - Expanded `--theme` / `theme` from 2 to **5 visually distinct themes**: `editorial-warm`, `editorial-sage`, `studio-noir` (high-contrast dark gallery), `swiss-bento` (modular Bento cards + Swiss grotesque typography), and `playful-zine` (dot-grid zine paper + offset hard-ink shadows + sticker tilts).
+  - Added **5 zero-dependency composable interactive effects** via JSON (`effects`, `effects_config`) and CLI (`--effects`): `slot-machine` (`[data-slot-spin]`), `custom-cursor` (`#custom-cursor`, fine-pointer desktop only), `pull-lamp` (`[data-pull-lamp]`, toggling light/dark studio ambiance with warm radial glow), `stamp` (`[data-stamp-toggle]` + `[data-stamp-clear]`, capped at 18 seals), and `polaroid-gallery` (`.polaroid-gallery` tilted photo prints).
+  - All 5 effects degrade gracefully under `prefers-reduced-motion: reduce` and are cleanly hidden in `@media print`.
+  - Added `--audit-only` CLI flag (allows omitting `-o` to run public-safety and library audits with exit code `0`/`1` without writing files).
+- **Browser QA Visual Fixes (`render_portfolio.py`)**:
+  - Added a full-width frosted glass backdrop (`backdrop-filter: blur(12px)`) and hairline bottom border to `.site-header` so scrolled content no longer bleeds behind the wordmark.
+  - Fixed gallery lightbox caption rendering in `build_js()` by cloning `figcaption` child nodes instead of flattening `.textContent`, preserving active-language isolation and spacing between `.frame-number` and caption text.
+- **CI Coverage (`.github/workflows/ci.yml`)**:
+  - Added automated tests verifying all 5 themes, all 5 interactive effect DOM hooks, and `--audit-only` PASS/FAIL behavior without `-o`.
+
+### Bug Fixes (E2E Audit & Parsing Hardening)
+- **`jd-resume/scripts/check_numbers.py`**:
+  - Added full `W`/`w` magnitude unit normalization to `万` (including `10W+`, `42w+`, `5W人`) across `NUM_TOKEN`, `normalize_unit`, and `unit_matches_in_line`.
+  - Excluded exam/certificate level codes (`CET-4`, `CET-6`, `TEM-4`, `TEM-8`) before number extraction so level digits are not audited as business metrics.
+  - Updated `section_has_caution` to inspect `section_heading` and expanded `SOFT_CAUTION` with `待本人确认` and `口径冲突`; added `后台`, `账号`, and `直播` to `STOP_BIGRAMS` to avoid false cross-matches.
+- **`jd-resume/scripts/render_resume.py`**:
+  - Wrapped `python-docx` imports with an actionable Chinese/English `ImportError` prompt and exit code `2` instead of an unhandled traceback.
+- **`experience-library/scripts/export_public_kb.py` & `SKILL.md`**:
+  - Fixed `interview` mode clause sanitization so `🔴`-marked clauses (including trailing `(S1；B；🔴 ...)` tags) are dropped before stripping non-`🔴` marker parentheses.
+  - Checked `PENDING_PAREN` (`（C｜待核）`) before stripping in `public` mode and expanded `PENDING_WORDS` (`口径冲突|待本人确认|未确认|冲突`) to prevent unverified conflict items from leaking into `public_kb.md`.
+  - Added `可用写法|面试讲法|分方向写法` to `META_SECTIONS`, preserved leading 2-space Markdown list indentation during inline whitespace collapse, added `W`/`w` support to `BANNED_NUM_FIND`, and clarified email/phone auto-stripping vs `redact_terms` in `--init-config` and `SKILL.md`.
+- **`portfolio-site/scripts/render_portfolio.py` & `references/portfolio-schema.md`**:
+  - Added `W`/`w` unit normalization (`w` → `万`) and expanded `HARD_BAN` (`严禁|切勿|不得写|不要写|禁用`).
+  - Enforced strict banned-number veto when `bans` is non-empty unless a clean fact has strictly higher context overlap (`clean_score > ban_score and clean_score >= 1`), and selected the highest-overlap clean match for `OK` attribution.
+  - Excluded `contact.links` (entries with `href`) from `.metric.zh/.en` labeling in `collect_portfolio_texts`, and added bilingual `value` and `suffix` support across `stats`, `impact`, and `metrics`.
+- **CI Regression Coverage**:
+  - Added automated regression checks in `.github/workflows/ci.yml` for `W`/`w` unit interception, `CET-6` skipping, `## 待核` caution detection, `interview` trailing `🔴` paren stripping, `public` conflict/indent handling, and bilingual portfolio metrics.
+
 ## v1.2.0 — 2026-12-06 (Co-Created with `@ChrissyLing`)
 
 ### `portfolio-site` (by `@ChrissyLing`)

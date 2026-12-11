@@ -23,7 +23,7 @@
 |---|---|---|---|---|
 | **阶段 1** | [`experience-library`](experience-library/SKILL.md) | 历史简历、周报、会议纪要、口述 | 模块化事实卡片 + 跨赛道叙事卡 `00b` + 问答知识包 | 盘点经历、统一口径、建唯一事实源 |
 | **阶段 2** | [`jd-resume`](jd-resume/SKILL.md) | 经历库 + 一份岗位 JD | 单页 `.docx` / `.pdf` + 岗位自荐话术（Self-Mkt）+ 溯源底稿 + 台账 | 垂直赛道投递、快速出单页简历与自荐 |
-| **阶段 3** | [`portfolio-site`](portfolio-site/SKILL.md) | 经历库 `🟢` 公开事实 + `portfolio.json` | 5 风格 × 5 互动特效双语静态站（多文件 / 单文件）+ 隐私审计门禁 | 个人主页、电子简历链接、按需 AI 问答 |
+| **阶段 3** | [`portfolio-site`](portfolio-site/SKILL.md) | 经历库 `🟢` 公开事实 + `portfolio.json` | 交互式偏好工作室 `preference_ui.py` + 5 风格/自定义 `design_tokens` × 5 特效双语站 + 隐私审计门禁 | 个人主页、电子简历链接、按需 AI 问答 |
 | **阶段 4** | [`interview-architect`](interview-architect/SKILL.md) | JD / 招生官网 + 经历库 / 简历 / 面经 | 证据矩阵、E-ID/Q-ID 题库、一次一题模拟、二面复盘 | 实习/校招/社招/研究生招生面试备战 |
 
 ---
@@ -46,8 +46,8 @@
 ### 3. 动笔前先做风格与互动访谈，生成个性化双语电子简历网站（`portfolio-site` + `export_public_kb`）
 - **解决什么痛点**：普通建站模板千人一面、想放个人主页链接给面试官或嵌入“问问 AI 版的我”，又担心把雇主内部业绩（🔴）、未证实估算（P）或个人手机号顺手发上公网。
 - **给 AI 什么 → 直接得到什么产出**：
-  - **Step 0 风格与互动访谈**：先确认视觉风格（5 套高辨识度主题：`editorial-warm` 暖纸杂志 / `editorial-sage` 鼠尾草极简 / `studio-noir` 暗房美术馆 / `swiss-bento` 瑞士网格 Bento / `playful-zine` 独立 Zine 拼贴撞色，或自定义色板）、照片/图集素材，以及 **1–3 个署名互动特效**（`slot-machine` 老虎机滚轮、`custom-cursor` 定制光标、`pull-lamp` 物理拉绳拉灯、`stamp` 专属印章、`polaroid-gallery` 拍立得画廊）。
-  - **独立模式（零前置）**：直接把现有简历与项目链接发给 AI → 脱敏整理成结构化 `portfolio.json`，用 `render_portfolio.py` 零依赖渲染出个性化双语电子简历网站（或先用 `--audit-only` 跑通门禁再由 Agent 手工精雕专属页面）。
+  - **Step 0 交互式设计偏好工作室（`preference_ui.py`）**：默认启动纯标准库本地工作室网页，候选人可一边看实时 Mini-Portfolio 预览，一边从 AI 量身定制提案或 5 套预设起点出发，自由调校 6 色调色板（含 WCAG 对比度实时检测）、字体、版式骨架、表面质感、圆角与 **1–3 个署名互动特效**（`slot-machine`、`custom-cursor`、`pull-lamp`、`stamp`、`polaroid-gallery`），确认后一键回传 `preferences.json`。
+  - **独立模式（零前置）**：直接把现有简历与项目链接发给 AI → 脱敏整理成结构化 `portfolio.json`，用 `render_portfolio.py --preferences preferences.json` 零依赖渲染出个性化双语电子简历网站（或先用 `--audit-only` 跑通门禁再由 Agent 手工精雕专属页面）。
   - **联动模式（已有素材库）**：叠加 `--audit-library` 校验全量数字与敏感词，并可用 `export_public_kb.py --mode public` 导出公网 AI 问答知识包与审计报告。
 - **直接对 AI 说什么**：
   - *"这是我的旧简历和几个作品链接，帮我做个个性化双语电子简历网站，先跟我确认风格和互动特效。"*（零前置独立模式）
@@ -92,7 +92,7 @@
 |---|---|---|
 | [`experience-library`](experience-library/SKILL.md) | 抽取事实拆成模块卡片，标注三把尺子；维护跨赛道叙事卡 `00b`、职业照/主页配置与高价值缺失追问 | [`export_public_kb.py`](experience-library/scripts/export_public_kb.py)：公网问答包白名单导出 + 私密模拟面试包 + 审计报告 |
 | [`jd-resume`](jd-resume/SKILL.md) | 四层拆解 JD，选经历、灵活排序、改写中/英文 bullet；输出可编辑 `.docx` + 单页 `.pdf` + 岗位自荐话术（Self-Mkt）+ 溯源底稿并登记投递台账 | [`check_numbers.py`](jd-resume/scripts/check_numbers.py)：数字与红线溯源<br>[`render_resume.py`](jd-resume/scripts/render_resume.py)：单页 `.docx`/`.pdf`/PNG 渲染与 `≥95%` / 半行质感质检 |
-| [`portfolio-site`](portfolio-site/SKILL.md) | 动笔前先做 4 维风格与互动访谈，生成 5 套高辨识度主题 × 5 种互动特效的个性化双语网站（含按需 AI 问答、打印排版） | [`render_portfolio.py`](portfolio-site/scripts/render_portfolio.py)：零依赖多文件/单文件渲染 + `--audit-only` / `--audit-library` 隐私数字门禁 |
+| [`portfolio-site`](portfolio-site/SKILL.md) | 动笔前先通过交互式偏好工作室或 4 维访谈定制风格、自定义 `design_tokens` 与互动特效，生成个性化双语网站（含按需 AI 问答、打印排版） | [`preference_ui.py`](portfolio-site/scripts/preference_ui.py)：零依赖交互式设计偏好工作室 + 实时预览<br>[`render_portfolio.py`](portfolio-site/scripts/render_portfolio.py)：多文件/单文件渲染（支持 `--preferences` 与 `design_tokens`）+ `--audit-only` / `--audit-library` 门禁 |
 | [`interview-architect`](interview-architect/SKILL.md) | 以面试官视角覆盖求职与申研 7 种备战模式（`full/sprint/deep-dive/mock/debrief/admissions/targeted`） | 纯 Markdown 零脚本依赖，内置 5 份方法论指南、2 份模板与 12 个评估场景（见 [`interview-architect/README.md`](interview-architect/README.md)） |
 
 ```text
@@ -114,6 +114,7 @@ resume-skills/
 │   ├── SKILL.md
 │   ├── references/          # conventions.md / portfolio-schema.md
 │   └── scripts/
+│       ├── preference_ui.py # 交互式设计偏好工作室 + 实时 Mini-Portfolio 预览
 │       └── render_portfolio.py
 ├── interview-architect/
 │   ├── SKILL.md
@@ -160,7 +161,7 @@ ln -s "$(pwd)/interview-architect" ~/.gemini/config/skills/interview-architect
 ### 安装脚本依赖（按需）
 
 - `interview-architect`：纯 Markdown Skill，**零脚本依赖**，安装即用。
-- `export_public_kb.py` / `render_portfolio.py`：仅需 **Python 3.9+ 标准库**。
+- `export_public_kb.py` / `preference_ui.py` / `render_portfolio.py`：仅需 **Python 3.9+ 标准库**。
 - `check_numbers.py`：校验 `.md / .txt / .docx` 仅需标准库；校验 `.pdf` 需 `PyMuPDF`（或系统自带 `pdftotext`）。
 - `render_resume.py`：生成 `.docx` 需 `python-docx`；转单页 `.pdf` 需 LibreOffice（`soffice`）；页数/超链接/纵向填充率验收与 PNG 预览推荐安装 `PyMuPDF` + `Pillow`。
 

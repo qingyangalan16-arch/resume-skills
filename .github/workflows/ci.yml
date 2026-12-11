@@ -66,6 +66,7 @@ jobs:
             experience-library/scripts/export_public_kb.py \
             jd-resume/scripts/check_numbers.py \
             jd-resume/scripts/render_resume.py \
+            portfolio-site/scripts/preference_ui.py \
             portfolio-site/scripts/render_portfolio.py
 
       - name: Test export_public_kb.py (public + interview)
@@ -332,3 +333,111 @@ jobs:
           RC_AUDIT_ONLY=$?
           set -e
           test "$RC_AUDIT_ONLY" -ne 0
+
+      - name: Test preference_ui.py round-trip and custom design_tokens rendering
+        run: |
+          WORK_DIR="/tmp/ci-pref-work"
+          rm -rf "$WORK_DIR" /tmp/ci-custom-tokens /tmp/ci-pref.html
+          mkdir -p "$WORK_DIR"
+
+          OUT_DAEMON=$(python3 portfolio-site/scripts/preference_ui.py "$WORK_DIR" --daemon --no-browser --port 0)
+          echo "$OUT_DAEMON"
+          test -f "$WORK_DIR/.preference_ui.lock"
+
+          python3 - <<'PY'
+          import json
+          import urllib.request
+          from pathlib import Path
+
+          work_dir = Path('/tmp/ci-pref-work')
+          lock = json.loads((work_dir / '.preference_ui.lock').read_text(encoding='utf-8'))
+          port = lock['port']
+          base = f'http://127.0.0.1:{port}'
+          opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+          with opener.open(f'{base}/api/health', timeout=3) as r:
+              assert r.status == 200
+              health = json.loads(r.read().decode('utf-8'))
+              assert health['status'] == 'ok' and health['service'] == 'preference_ui'
+
+          with opener.open(f'{base}/', timeout=3) as r:
+              assert r.status == 200
+              page = r.read().decode('utf-8')
+              assert 'Live Mini-Portfolio Preview' in page
+
+          with opener.open(f'{base}/api/proposals', timeout=3) as r:
+              assert r.status == 200
+              props = json.loads(r.read().decode('utf-8'))
+              assert len(props['proposals_data']['proposals']) >= 3
+
+          payload = {
+              'selected_proposal_id': 'custom',
+              'theme_base': 'editorial-warm',
+              'design_tokens': {
+                  'palette': {
+                      'background': '#0b1120',
+                      'surface': '#131c31',
+                      'text': '#f1f5f9',
+                      'accent': '#38bdf8',
+                      'accent_secondary': '#818cf8',
+                      'muted': '#94a3b8',
+                  },
+                  'typography': 'mono-tech',
+                  'radius': 18,
+                  'surface_style': 'elevated',
+                  'density': 'airy',
+                  'layout': 'bento',
+              },
+              'effects': ['pull-lamp', 'slot-machine'],
+              'custom_effects_note': '',
+              'language': {'mode': 'bilingual', 'default_lang': 'en'},
+              'modules': {
+                  'about': True, 'experience': True, 'skills': True,
+                  'projects': True, 'ai_qa': True, 'gallery': False, 'contact': True,
+              },
+              'assets': {'use_portrait': False, 'auto_fetch_logos': True, 'use_gallery': False},
+              'privacy': {'allow_phone': False, 'redact_terms': ['内部代号北极星']},
+              'reference_urls': [],
+              'freeform_notes': '',
+              'build_mode': 'renderer',
+          }
+          req = urllib.request.Request(
+              f'{base}/api/confirm',
+              data=json.dumps(payload).encode('utf-8'),
+              headers={'Content-Type': 'application/json'},
+              method='POST',
+          )
+          with opener.open(req, timeout=3) as r:
+              assert r.status == 200
+              res = json.loads(r.read().decode('utf-8'))
+              assert res['status'] == 'ok'
+          PY
+
+          python3 portfolio-site/scripts/preference_ui.py "$WORK_DIR" --wait-only --wait-timeout 5
+          python3 portfolio-site/scripts/preference_ui.py "$WORK_DIR" --shutdown
+          test ! -f "$WORK_DIR/.preference_ui.lock"
+
+          python3 portfolio-site/scripts/preference_ui.py "$WORK_DIR" --export-html /tmp/ci-pref.html
+          test -f /tmp/ci-pref.html
+          grep -q 'IS_OFFLINE = true' /tmp/ci-pref.html
+
+          python3 portfolio-site/scripts/render_portfolio.py examples/sample-portfolio.json \
+            -o /tmp/ci-custom-tokens --preferences "$WORK_DIR/preferences.json"
+
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          html = Path('/tmp/ci-custom-tokens/index.html').read_text(encoding='utf-8')
+          css = Path('/tmp/ci-custom-tokens/styles.css').read_text(encoding='utf-8')
+          assert '#0b1120' in css and '#38bdf8' in css, 'Missing custom palette hex colors in CSS'
+          assert 'JetBrains Mono' in css, 'Missing mono-tech typography font stack'
+          assert '--radius-card: 18px;' in css, 'Missing custom radius token'
+          assert 'layout-bento' in html and 'typo-mono-tech' in html, 'Missing layout/typo body classes'
+          assert 'data-base-scheme="dark"' in html, 'Missing dark base-scheme for dark custom palette'
+          assert '.site-header::before' in css, 'Missing .site-header::before backdrop fix'
+          header_rule = re.search(r'\.site-header\s*\{([^}]*)\}', css)
+          assert header_rule and 'backdrop-filter' not in header_rule.group(1), \
+              '.site-header itself must not have backdrop-filter (traps fixed #main-nav on mobile)'
+          print('preference_ui round-trip and custom design_tokens rendering verified.')
+          PY

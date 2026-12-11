@@ -181,12 +181,20 @@
 
 ## 关键字段说明
 
-- `theme`：支持以下 5 套视觉风格（命令行 `--theme` 可覆盖此值）：
+- `theme`：支持以下 5 套视觉风格底座（命令行 `--theme` 或 `--preferences` 可覆盖此值）：
   - `"editorial-warm"`（默认）：暖纸米白 `#f5f1e9` + 墨紫黑 `#29202d` + 朱砂红 `#b7432b`，衬线大标题 + 拱门人像框。
   - `"editorial-sage"`：暖石白 `#fafaf9` + 森林墨绿 `#29362a` + 鼠尾草绿 `#526546`，柔和圆角卡片。
   - `"studio-noir"`：暗房美术馆深炭黑 `#0e0f12` + 暖象牙白 `#f3efe6` + 琥珀金 `#e2a857`，高对比细边框与矩形哑光画廊卡。
   - `"swiss-bento"`：瑞士网格 Bento 卡片（纯白/浅灰画布 `#f4f5f7` + 国际蓝 `#1d4ed8` + 现代无衬线几何字体与紧凑圆角网格）。
   - `"playful-zine"`：独立 Zine 拼贴撞色（奶油点阵纸底 `#fffaf0` + 珊瑚红/钴蓝/明黄贴纸标签 + 硬核偏移黑框阴影与微倾拼贴张力）。
+- `design_tokens`（可选对象）：支持直接在 `portfolio.json` 中定义，或由 `preference_ui.py` 生成的 `preferences.json` 通过 `--preferences` 传入覆盖，打破 5 套固定预设限制：
+  - `palette`：自定义 6 色十六进制调色板 `{"background", "surface", "text", "accent", "accent_secondary", "muted"}`。渲染器会依据 `background` 亮度自动计算明暗边框线（`--line` / `--line-strong`）、卡片区分底色（`--bg-card`）、柔和高亮底（`--accent-soft` / `--bg-accent-soft`）以及按钮文字高对比反色（`--btn-primary-text`），确保自定义浅色与深色色板都清晰可读。
+  - `typography`：`"editorial-serif"` | `"swiss-sans"` | `"mono-tech"` | `"zine-display"`。
+  - `radius`：`0`–`28` 整数像素值，同时推导 `--radius-card`、`--radius-btn` 与人像框圆角。
+  - `surface_style`：`"minimal"` | `"elevated"` | `"bordered"` | `"brutalist"`（控制卡片边框与阴影质感）。
+  - `density`：`"compact"` | `"balanced"` | `"airy"`（控制区段上下留白与卡片内边距）。
+  - `layout`：`"editorial"` | `"bento"` | `"zine"` | `"minimal"`（独立于 `theme` 切换版式骨架）。
+- `--preferences <preferences.json>`（CLI 集成）：自动读取 `preference_ui.py` 导出的确认单，应用 `theme_base`（除非 `--theme` 显式覆盖）、深度合并 `design_tokens`、应用 `effects`（除非 `--effects` 显式覆盖）、`language.mode`（`bilingual` / `zh-only` / `en-only`，单语模式自动隐藏 `.lang-switch`）与 `default_lang`、`modules` / `assets` 显隐开关，并将 `privacy.redact_terms` 与 `privacy.allow_phone` 并入安全审计。
 - `default_lang`：`"zh"`（页面初始为 `zh-CN`）或 `"en"`（初始为 `en`）。访客切换后会记录在 `localStorage`。
 - `effects`（可选字符串数组）：开启 1–3 个交互特效（命令行 `--effects` 逗号分隔列表可覆盖此值）。可选值：
   - `"slot-machine"`：首屏机械老虎机 / 翻牌滚轮展示亮点标签，带「摇一摇 / Spin」按钮。

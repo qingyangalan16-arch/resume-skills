@@ -1,47 +1,65 @@
 ---
 name: portfolio-site
-description: 把旧简历（PDF/Word/纯文本）、作品链接与口述，或「经历素材库」里标为 🟢 的公开事实渲染为个性化的中英双语电子简历与作品集网站（纯 Python 标准库零依赖支持 5 套高辨识度视觉风格与 5 种可选互动特效，内置公网安全审计；亦支持 --audit-only 单独门禁以便 Agent 手工定制独一无二的 HTML/CSS/JS）。支持零前置独立使用，也支持联动 experience-library。Builds a personalized bilingual portfolio & electronic resume site (5 distinct themes, 5 signature interactive effects, discovery-first workflow, and built-in or --audit-only public-safety auditing).
+description: 把旧简历（PDF/Word/纯文本）、作品链接与口述，或「经历素材库」里标为 🟢 的公开事实渲染为个性化的中英双语电子简历与作品集网站（纯 Python 标准库零依赖提供交互式设计偏好工作室 preference_ui.py、5 套视觉主题、完整自定义 design_tokens 与 5 种互动特效，内置公网安全审计；亦支持 --audit-only 单独门禁以便 Agent 手工定制独一无二的 HTML/CSS/JS）。支持零前置独立使用，也支持联动 experience-library。Builds a personalized bilingual portfolio & electronic resume site (interactive Design Preference Studio preference_ui.py, 5 themes + custom design_tokens, 5 signature interactive effects, discovery-first workflow, and built-in or --audit-only public-safety auditing).
 ---
 
 # 个性化双语电子简历与作品集网站（独立建站 / 联动素材库 / 手工定制三模式）
 
 本 Skill 支持**零前置单独安装使用**，也支持与 `experience-library` 联动，将可公开事实转化为**高度个性化、视觉各异**的中英双语个人网站（支持多文件 `index.html + styles.css + app.js` 与 `--single-file` 单文件模式）。
 
-核心原则：**拒绝千篇一律的模板复制**。动笔前必须先完成 4 维风格与互动访谈，再决定直接用 `render_portfolio.py` 组合 5 大风格 + 5 种互动特效快速出站，还是由 Agent 手工精雕专属 HTML/CSS/JS 并通过 `--audit-only` 跑通公网隐私审计门禁。
+核心原则：**拒绝千篇一律的模板复制**。动笔前必须先通过交互式 **Design Preference Studio（`scripts/preference_ui.py`）** 或对话访谈完成 4 维风格与互动确认，再决定用 `render_portfolio.py --preferences preferences.json` 按自定义 `design_tokens` 渲染出站，还是由 Agent 手工精雕专属 HTML/CSS/JS 并通过 `--audit-only` 跑通公网隐私审计门禁。
 
-## Step 0（动笔前必做）：4 维风格与互动访谈（Creative Discovery Brief）
+## Step 0（动笔前必做）：交互式 Design Preference Studio（首选）与 4 维偏好确认
 
-在整理 `portfolio.json` 或编写任何 HTML/CSS/JS 之前，**必须先向用户发起简明清晰的 4 维访谈**（仅当用户已经在首条指令里明确指定了风格、素材资产和互动特效时，才可跳过对应维度）：
+在整理 `portfolio.json` 或编写任何 HTML/CSS/JS 之前，**默认优先启动交互式设计偏好工作室网页（`scripts/preference_ui.py`）**，让候选人在浏览器里一边看实时 Mini-Portfolio 预览、一边挑选提案或自由调校色板、字体、骨架、圆角、互动特效与隐私边界（仅当用户明确要求纯对话确认，或本地浏览器无法打开时，才退回纯文字 4 维访谈或 `--export-html` 离线导出）。
 
-1. **视觉风格（Aesthetic Direction）**：让用户从 5 套内置高辨识度风格中选一，或提供自定义色板 / 参考站点截图与链接：
+### 首选流程：Preference Studio 网页往返（`preference_ui.py`）
+
+1. **草拟 `proposals.json`（含 3 个量身定制方向）**：快速读取用户简历/素材库，提炼候选人姓名、角色定位、代表数字与机构（仅用于本地预览，100% 脱敏；示例见 `林明 / Lin Ming`），结合其经历气质在工作目录 `<work_dir>/proposals.json` 写出 3 套风格提案（包含 `theme_base`、`design_tokens`、`effects` 与 `rationale`）以及识别到的 `detected_assets` 和 `suggested_redact_terms`。
+2. **后台启动 Preference Studio**：
+   ```bash
+   python3 scripts/preference_ui.py <work_dir> --daemon
+   ```
+   脚本会自动寻找空闲端口（默认从 `5150` 起）、等待 `/api/health` 就绪并打印 `URL: http://127.0.0.1:<port>`。向用户展示该本地链接与 3 套提案的简明摘要，请用户在网页中确认偏好。
+3. **阻塞等待用户确认并读取 `preferences.json`**：
+   ```bash
+   python3 scripts/preference_ui.py <work_dir> --wait-only
+   ```
+   用户点击「确认偏好并回传给 AI」后，网页会将完整结果原子写入 `<work_dir>/preferences.json`（含 `theme_base`、自定义 `design_tokens`、`effects`、`custom_effects_note`、`language`、`modules`、`assets`、`privacy`、`reference_urls`、`freeform_notes` 与 `build_mode`）。
+4. **收尾关闭后台服务**：
+   ```bash
+   python3 scripts/preference_ui.py <work_dir> --shutdown
+   ```
+5. **按 `build_mode` 进入建站**：
+   - 若 `build_mode == "renderer"`：直接运行 `python3 scripts/render_portfolio.py portfolio.json -o ./dist --preferences <work_dir>/preferences.json`（自动套用自定义色板、字体、圆角、表面质感、密度、版式骨架、语言模式、板块开关与隐私脱敏词）。
+   - 若 `build_mode == "bespoke"`（或用户填写了 `custom_effects_note` / `reference_urls` / 定制版式）：先跑 `render_portfolio.py portfolio.json --audit-only --preferences <work_dir>/preferences.json`，再由 Agent 手工精雕专属 HTML/CSS/JS。
+
+> 离线降级：若远程/无浏览器环境不方便访问本地端口，可运行 `python3 scripts/preference_ui.py <work_dir> --export-html <work_dir>/preferences-studio.html` 生成单文件离线工作室网页，用户调好后点击「Download preferences.json」或「Copy JSON」发回即可。
+
+### 备选流程：纯对话 4 维访谈（仅当用户偏好纯对话或浏览器不可用时）
+
+1. **视觉风格（Aesthetic Direction）**：从 5 套内置风格中选一，或提供自定义 `design_tokens`（6 色调色板 + 字体 + 骨架 + 表面质感 + 圆角）与参考站：
    - `editorial-warm`（暖纸杂志：米白暖纸 `#f5f1e9` + 朱砂红 + 衬线大标题 + 拱门人像框）
    - `editorial-sage`（鼠尾草极简：暖石白 `#fafaf9` + 森林墨绿 + 鼠尾草绿 + 柔和圆角卡片）
    - `studio-noir`（暗房美术馆：深炭黑画廊底 `#0e0f12` + 暖象牙字 + 琥珀金 + 锐利美术馆框线）
    - `swiss-bento`（瑞士网格 Bento 卡片：纯白/浅灰画布 + 国际蓝 `#1d4ed8` + 现代无衬线与模块化 Bento 网格）
    - `playful-zine`（独立 Zine 拼贴撞色：奶油点阵底 + 电光珊瑚红/钴蓝/明黄贴纸标签 + 硬核偏移黑框阴影）
-   - *自定义方向*：若用户想要赛博霓虹、建筑蓝图、复古终端或指定参考站，记录其色调、字体与版式偏好，准备走「Agent 手工定制 + `--audit-only` 审计」路线。
+   - *自定义方向*：支持任意 6 色 `palette`、`typography`（`editorial-serif` / `swiss-sans` / `mono-tech` / `zine-display`）、`layout`（`editorial` / `bento` / `zine` / `minimal`）、`surface_style`（`minimal` / `elevated` / `bordered` / `brutalist`）、`density`（`compact` / `balanced` / `airy`）与 `radius`（`0–28px`）；如需赛博霓虹或特殊交互布局则走「Agent 手工定制 + `--audit-only` 审计」。
 2. **照片与内容板块（Assets & Modules）**：
-   - 询问用户手头有哪些视觉素材可放入网站：个人肖像（`portrait`）、摄影/海报/项目截图（`gallery`）、机构或个人 Logo，或走纯排版无图路线（几何简标 `monogram`）。
-   - **公司 / 高校 Logo 自动搜集指引**：若用户未自带公司/高校 Logo，确认是否由 Agent 自动搜集官方素材——可从企业官网、高校视觉识别/校徽页或 Simple Icons 抓取官方 SVG/PNG Logo 或高清 Favicon，优先下载保存到本地 `images/logos/`（并附带 `images/logos/SOURCES.md` 来源说明），避免依赖脆弱的外部热链；若某机构暂无法确认或获取官方徽标，则留空 `logo`，自动优雅回退为 `org_short` 文字徽标。
-   - 确认语言形态：中英双语切换（推荐，默认中文或英文）还是纯单语展示。
-   - 确认开启哪些内容板块：关于与教育（About/Edu）、经历时间轴（Timeline）、核心能力矩阵（Skills）、代表作品（Projects）、按需加载 AI 问答（`iframe_url`）、作品画廊（Gallery）及可选个人兴趣/阅读清单。
-3. **互动特效菜单（Signature Interactive Effects — 建议选 1–3 个，宁缺毋滥）**：
-   - `slot-machine`（🎰 老虎机 / 翻牌滚轮：首屏标签或代表亮点滚动停驻，支持点击「摇一摇 / Spin」重新抽取）
-   - `custom-cursor`（✨ 定制鼠标光标：桌面端平滑跟随圆环，悬停作品卡片显示 `VIEW`，悬停按钮/链接高亮吸附；自动避让触屏设备）
-   - `pull-lamp`（🏮 物理拉绳拉灯：右上角垂下可点击/下拉的拉绳开关，一拉切昼/夜氛围并带暖光晕）
-   - `stamp`（💮 专属印章：角落印章按钮 + 点击画布/卡片可盖下专属旋转红印/个人签章，支持一键清空）
-   - `polaroid-gallery`（🎞️ 拍立得/胶片画廊：带相纸白边、微倾角、手写风编号与悬停微抬的互动作品墙）
-   - *定制特效*：用户也可提出这 5 项之外的专属互动创意（如视差胶片条、命令行彩蛋、交互式能力雷达等），由 Agent 手工实现。
+   - 确认个人肖像（`portrait`）、画廊图集（`gallery`）、机构或高校 Logo（可由 Agent 自动搜集并保存到本地 `images/logos/`，附 `images/logos/SOURCES.md`；无法获取时留空 `logo` 回退为 `org_short` 文字徽标）。
+   - 确认语言形态：中英双语切换（`bilingual`，默认中文或英文）或纯单语（`zh-only` / `en-only`）。
+   - 确认开启哪些内容板块：关于与教育、经历时间轴、核心能力矩阵、代表作品、按需 AI 问答、作品画廊及联系页脚。
+3. **互动特效菜单（Signature Interactive Effects — 建议选 1–3 个）**：
+   - `slot-machine`（🎰 老虎机滚轮）、`custom-cursor`（✨ 定制鼠标光标）、`pull-lamp`（🏮 物理拉绳拉灯）、`stamp`（💮 专属印章）、`polaroid-gallery`（🎞️ 拍立得画廊），或用户的其他定制创意。
 4. **公网隐私边界**：
-   - 确认哪些雇主内部数字、未公开营收/客户/项目代号必须脱敏并写入 `--redact`（或联动 `--audit-library` 拦截）。
-   - 确认个人手机号默认不上公网（仅当用户明确要求公开工作电话时才加 `--allow-phone`）。
+   - 确认哪些雇主内部数字、未公开营收/客户/项目代号必须脱敏并写入 `--redact`（或联动 `--audit-library` 拦截）；个人手机号默认不上公网（仅明确授权时加 `--allow-phone`）。
 
 ## 先判断：建站路径与数据来源
 
-- **路径 A｜快速生成（`render_portfolio.py` 5 风格 × 5 特效组合出站）**：
-  - 适合希望开箱即用、可重复维护 JSON 数据的用户。把脱敏后的内容与选定的 `theme` / `effects` / `effects_config` 写入 `portfolio.json`，直接用 `render_portfolio.py` 渲染并自动执行隐私安全审计。
+- **路径 A｜自定义 Token 渲染（`render_portfolio.py --preferences preferences.json`）**：
+  - 适合绝大多数希望快速出站、视觉高度定制且可重复维护 JSON 数据的用户。支持 5 套主题底座叠加任意自定义 `design_tokens` 与 5 种互动特效，自动执行隐私安全审计。
 - **路径 B｜手工精雕 + `--audit-only` 硬门禁（Bespoke Hand-Crafted）**：
-  - 当用户指定了 5 套之外的定制视觉风格、自定义布局或原创交互动画时，**先整理并脱敏 `portfolio.json`（或草稿）跑 `render_portfolio.py --audit-only`** 通过隐私与数字硬门禁，再由 Agent 手工编写独一无二的 HTML/CSS/JS（并在产出前复检静态文本不含敏感词与未授权手机号）。
+  - 当 `preferences.json` 的 `build_mode == "bespoke"`，或用户要求 5 项内置特效之外的原创动画与版式时，**先整理并脱敏 `portfolio.json` 跑 `render_portfolio.py --audit-only --preferences preferences.json`** 通过隐私与数字硬门禁，再由 Agent 手工编写独一无二的 HTML/CSS/JS（并在产出前复检静态文本不含敏感词与未授权手机号）。
 - **数据来源（独立模式 vs 联动素材库）**：
   - **独立模式（无素材库，零前置）**：直接读取旧简历（PDF / Word / 纯文本）、作品链接、照片与口述补充，先按 `references/conventions.md` 降级雇主内部指标为公开方法描述、剥离手机号，并把内部代号传给 `--redact`。
   - **联动模式（已有 `experience-library`）**：读取白名单导出结果、`09_教育与技能.md`、`00b_职业叙事与边界.md` 与 `🟢` 事实，并传 `--audit-library <素材库目录>` 叠加 `公开导出配置.json` 与一手卡片禁写数字红线溯源。
@@ -96,32 +114,37 @@ description: 把旧简历（PDF/Word/纯文本）、作品链接与口述，或�
 
 ### 3. 运行安全审计门禁并渲染网站（或手工定制 + `--audit-only`）
 
-`render_portfolio.py` **默认必跑基础公网安全审计**（拦截 `🔴`/`🚫`、未传 `--allow-phone` 时的中国大陆 11 位手机号，以及 `--redact` 指定的敏感词）；若传 `--audit-library`，会额外叠加素材库全量敏感词与禁用数字核验。任一阻断项命中即以退出码 `1` 中止生成：
+`render_portfolio.py` **默认必跑基础公网安全审计**（拦截 `🔴`/`🚫`、未传 `--allow-phone` 时的中国大陆 11 位手机号，以及 `--redact` / `preferences.json` 指定的敏感词）；若传 `--audit-library`，会额外叠加素材库全量敏感词与禁用数字核验。任一阻断项命中即以退出码 `1` 中止生成：
 
 ```bash
-# 模式 A｜独立模式：指定主题与 1–3 个互动特效
+# 模式 A｜结合 Preference Studio 生成的 preferences.json 渲染（套用自定义 design_tokens 与板块开关）
+python3 scripts/render_portfolio.py portfolio.json \
+  -o ./dist \
+  --preferences ./preferences.json
+
+# 模式 B｜独立模式手动指定主题与 1–3 个互动特效
 python3 scripts/render_portfolio.py portfolio.json \
   -o ./dist \
   --theme swiss-bento \
   --effects pull-lamp,slot-machine,custom-cursor \
   --redact 内部代号A --redact 某实验店
 
-# 模式 B｜联动素材库模式（叠加素材库 redact_terms / drop_patterns / 禁用数字审计）
+# 模式 C｜联动素材库模式（叠加素材库 redact_terms / drop_patterns / 禁用数字审计）
 python3 scripts/render_portfolio.py portfolio.json \
   -o ./dist \
-  --theme studio-noir \
-  --effects pull-lamp,stamp \
+  --preferences ./preferences.json \
   --audit-library <素材库目录>
 
-# 模式 C｜只跑审计门禁（--audit-only，不输出文件；适合 Agent 手工定制 HTML/CSS/JS 前做硬门禁校验）
+# 模式 D｜只跑审计门禁（--audit-only，不输出文件；适合 Agent 手工定制 HTML/CSS/JS 前做硬门禁校验）
 python3 scripts/render_portfolio.py portfolio.json \
   --audit-only \
-  --redact 内部代号A \
+  --preferences ./preferences.json \
   --audit-library <素材库目录>
 
 # 单文件自包含模式（适合直接发预览链接或单文件托管，同样默认执行安全审计）
 python3 scripts/render_portfolio.py portfolio.json \
   -o ./dist/portfolio.html \
+  --preferences ./preferences.json \
   --single-file
 ```
 
